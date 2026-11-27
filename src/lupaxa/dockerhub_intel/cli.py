@@ -17,19 +17,8 @@ from lupaxa.dockerhub_intel.config.defaults import generate_default_files
 from lupaxa.dockerhub_intel.config.loader import LoadedConfig
 from lupaxa.dockerhub_intel.config.models import RepositorySpec
 from lupaxa.dockerhub_intel.config.paths import config_directory, data_directory
-from lupaxa.dockerhub_intel.constants import (
-    EXIT_CONFIG,
-    PROGRAM_NAME,
-    PROGRAM_VERSION_STRING,
-)
-from lupaxa.dockerhub_intel.errors import (
-    AuthError,
-    ChecksFailed,
-    ConfigError,
-    HubError,
-    NotFound,
-    SyncIncomplete,
-)
+from lupaxa.dockerhub_intel.constants import EXIT_CONFIG, PROGRAM_NAME, PROGRAM_VERSION_STRING
+from lupaxa.dockerhub_intel.errors import AuthError, ChecksFailed, ConfigError, HubError, NotFound, SyncIncomplete
 from lupaxa.dockerhub_intel.logging_setup import configure_logging
 from lupaxa.dockerhub_intel.reports.progress import print_sync, syncing
 from lupaxa.dockerhub_intel.reports.render import render, write_text
@@ -38,19 +27,10 @@ from lupaxa.dockerhub_intel.tui.application import run_dashboard
 
 __all__ = ["app", "main"]
 
-app = typer.Typer(
-    name=PROGRAM_NAME,
-    help="Monitor an explicit list of Docker Hub repositories.",
-    no_args_is_help=False,
-    invoke_without_command=True,
-    pretty_exceptions_enable=False,
-)
+app = typer.Typer(name=PROGRAM_NAME, help="Monitor an explicit list of Docker Hub repositories.", no_args_is_help=False, invoke_without_command=True, pretty_exceptions_enable=False)
 repo_app = typer.Typer(help="Manage the local repository list.", no_args_is_help=True)
 profile_app = typer.Typer(help="Inspect profiles.", no_args_is_help=True)
-config_app = typer.Typer(
-    help="Show, validate, and create configuration.",
-    no_args_is_help=True,
-)
+config_app = typer.Typer(help="Show, validate, and create configuration.", no_args_is_help=True)
 cache_app = typer.Typer(help="Inspect the local cache.", no_args_is_help=True)
 app.add_typer(repo_app, name="repo")
 app.add_typer(profile_app, name="profile")
@@ -81,31 +61,11 @@ def _version(value: bool) -> None:
 @app.callback()
 def _callback(
     ctx: typer.Context,
-    version: bool = typer.Option(
-        False,
-        "--version",
-        callback=_version,
-        is_eager=True,
-        help="Print the version and exit.",
-    ),
-    token: str | None = typer.Option(
-        None,
-        "--token",
-        help=f"Docker Hub access token. Otherwise {TOKEN_ENV} is used.",
-    ),
-    config: Path | None = typer.Option(
-        None,
-        "--config",
-        help="Main configuration file. The default is the user config directory.",
-    ),
-    offline: bool = typer.Option(
-        False,
-        "--offline",
-        help="Read the cache only. Synchronisation and online checks are refused.",
-    ),
-    verbose: bool = typer.Option(
-        False, "--verbose", help="Log informational messages."
-    ),
+    version: bool = typer.Option(False, "--version", callback=_version, is_eager=True, help="Print the version and exit."),
+    token: str | None = typer.Option(None, "--token", help=f"Docker Hub access token. Otherwise {TOKEN_ENV} is used."),
+    config: Path | None = typer.Option(None, "--config", help="Main configuration file. The default is the user config directory."),
+    offline: bool = typer.Option(False, "--offline", help="Read the cache only. Synchronisation and online checks are refused."),
+    verbose: bool = typer.Option(False, "--verbose", help="Log informational messages."),
     debug: bool = typer.Option(False, "--debug", help="Log debug messages."),
 ) -> None:
     """Monitor an explicit list of Docker Hub repositories."""
@@ -134,9 +94,7 @@ def repo_list(
     label: str | None = typer.Option(None, "--label"),
     fmt: str = typer.Option("text", "--format", help="text, json, csv, or markdown."),
     output: Path | None = typer.Option(None, "--output"),
-    fail_on: str | None = typer.Option(
-        None, "--fail-on", help="Exit 6 when a row is stale."
-    ),
+    fail_on: str | None = typer.Option(None, "--fail-on", help="Exit 6 when a row is stale."),
 ) -> None:
     """List configured repositories and their cached values."""
     _run(_repo_list(repo, group, profile, label, fmt, output, fail_on))
@@ -150,9 +108,7 @@ def list_command(
     label: str | None = typer.Option(None, "--label"),
     fmt: str = typer.Option("text", "--format", help="text, json, csv, or markdown."),
     output: Path | None = typer.Option(None, "--output"),
-    fail_on: str | None = typer.Option(
-        None, "--fail-on", help="Exit 6 when a row is stale."
-    ),
+    fail_on: str | None = typer.Option(None, "--fail-on", help="Exit 6 when a row is stale."),
 ) -> None:
     """List configured repositories and their cached values."""
     repo_list(repo, group, profile, label, fmt, output, fail_on)
@@ -160,10 +116,7 @@ def list_command(
 
 @repo_app.command("add")
 def repo_add(
-    repo: str = typer.Argument(...),
-    group: str | None = typer.Option(None, "--group"),
-    profile: str | None = typer.Option(None, "--profile"),
-    label: list[str] | None = typer.Option(None, "--label"),
+    repo: str = typer.Argument(...), group: str | None = typer.Option(None, "--group"), profile: str | None = typer.Option(None, "--profile"), label: list[str] | None = typer.Option(None, "--label")
 ) -> None:
     """Add a repository to the local list."""
     _run(_repo_add(repo, group, profile, label or []))
@@ -176,11 +129,7 @@ def repo_remove(repo: str = typer.Argument(...)) -> None:
 
 
 @repo_app.command("show")
-def repo_show(
-    repo: str = typer.Argument(...),
-    fmt: str = typer.Option("text", "--format"),
-    output: Path | None = typer.Option(None, "--output"),
-) -> None:
+def repo_show(repo: str = typer.Argument(...), fmt: str = typer.Option("text", "--format"), output: Path | None = typer.Option(None, "--output")) -> None:
     """Show one repository, its growth, and its cached tags."""
     _run(_repo_show(repo, fmt, output))
 
@@ -198,46 +147,31 @@ def repo_disable(repo: str = typer.Argument(...)) -> None:
 
 
 @repo_app.command("set-group")
-def repo_set_group(
-    repo: str = typer.Argument(...), group: str = typer.Argument(...)
-) -> None:
+def repo_set_group(repo: str = typer.Argument(...), group: str = typer.Argument(...)) -> None:
     """Change the group stored for a repository."""
     _run(_repo_set_group(repo, group))
 
 
 @repo_app.command("set-profile")
-def repo_set_profile(
-    repo: str = typer.Argument(...),
-    profile: str = typer.Argument(...),
-) -> None:
+def repo_set_profile(repo: str = typer.Argument(...), profile: str = typer.Argument(...)) -> None:
     """Change the profile stored for a repository."""
     _run(_repo_set_profile(repo, profile))
 
 
 @profile_app.command("list")
-def profile_list(
-    fmt: str = typer.Option("text", "--format"),
-    output: Path | None = typer.Option(None, "--output"),
-) -> None:
+def profile_list(fmt: str = typer.Option("text", "--format"), output: Path | None = typer.Option(None, "--output")) -> None:
     """List profile names and the profile each one extends."""
     _run(_profile_list(fmt, output))
 
 
 @profile_app.command("show")
-def profile_show(
-    name: str = typer.Argument(...),
-    fmt: str = typer.Option("text", "--format"),
-    output: Path | None = typer.Option(None, "--output"),
-) -> None:
+def profile_show(name: str = typer.Argument(...), fmt: str = typer.Option("text", "--format"), output: Path | None = typer.Option(None, "--output")) -> None:
     """Show the resolved checks for one profile."""
     _run(_profile_show(name, fmt, output))
 
 
 @profile_app.command("tree")
-def profile_tree(
-    fmt: str = typer.Option("text", "--format"),
-    output: Path | None = typer.Option(None, "--output"),
-) -> None:
+def profile_tree(fmt: str = typer.Option("text", "--format"), output: Path | None = typer.Option(None, "--output")) -> None:
     """Show each profile and its parent."""
     _run(_profile_list(fmt, output))
 
@@ -249,13 +183,7 @@ def profile_validate() -> None:
 
 
 @config_app.command("init")
-def config_init(
-    force: bool = typer.Option(
-        False,
-        "--force",
-        help="Overwrite existing files with the defaults.",
-    ),
-) -> None:
+def config_init(force: bool = typer.Option(False, "--force", help="Overwrite existing files with the defaults.")) -> None:
     """Write config.yml, profiles.yml, and repositories.yml filled with defaults."""
     written, kept = generate_default_files(_default_paths(_options.config), force=force)
     for path in written:
@@ -277,10 +205,7 @@ def _default_paths(config: Path | None) -> tuple[Path, Path, Path]:
 
 
 @config_app.command("show")
-def config_show(
-    fmt: str = typer.Option("text", "--format"),
-    output: Path | None = typer.Option(None, "--output"),
-) -> None:
+def config_show(fmt: str = typer.Option("text", "--format"), output: Path | None = typer.Option(None, "--output")) -> None:
     """Show effective settings. The token is not included."""
     _run(_config_show(fmt, output))
 
@@ -292,10 +217,7 @@ def config_validate() -> None:
 
 
 @config_app.command("paths")
-def config_paths(
-    fmt: str = typer.Option("text", "--format"),
-    output: Path | None = typer.Option(None, "--output"),
-) -> None:
+def config_paths(fmt: str = typer.Option("text", "--format"), output: Path | None = typer.Option(None, "--output")) -> None:
     """Show the configuration directory and the database directory."""
     rows: list[dict[str, object]] = [
         {"path": "config", "value": str(_options.config or config_directory())},
@@ -310,23 +232,15 @@ def sync_command(
     group: str | None = typer.Option(None, "--group"),
     profile: str | None = typer.Option(None, "--profile"),
     label: str | None = typer.Option(None, "--label"),
-    force: bool = typer.Option(
-        False, "--force", help="Refresh even when the cache is fresh."
-    ),
+    force: bool = typer.Option(False, "--force", help="Refresh even when the cache is fresh."),
     concurrency: int | None = typer.Option(None, "--concurrency"),
-    stats: bool = typer.Option(
-        False, "--stats", help="Print pull statistics after a sync."
-    ),
+    stats: bool = typer.Option(False, "--stats", help="Print pull statistics after a sync."),
     quiet: bool = typer.Option(False, "--quiet", help="Omit the summary on stderr."),
     fmt: str = typer.Option("text", "--format"),
     output: Path | None = typer.Option(None, "--output"),
 ) -> None:
     """Refresh the selected repositories from Docker Hub."""
-    _run(
-        _sync(
-            repo, group, profile, label, force, concurrency, stats, quiet, fmt, output
-        )
-    )
+    _run(_sync(repo, group, profile, label, force, concurrency, stats, quiet, fmt, output))
 
 
 @app.command("stats")
@@ -336,9 +250,7 @@ def stats_command(
     profile: str | None = typer.Option(None, "--profile"),
     label: str | None = typer.Option(None, "--label"),
     period: str | None = typer.Option(None, "--period", help="24h, 7d, 30d, or 90d."),
-    sort: str = typer.Option(
-        "pulls", "--sort", help="pulls, growth, percent, updated, or least-updated."
-    ),
+    sort: str = typer.Option("pulls", "--sort", help="pulls, growth, percent, updated, or least-updated."),
     top: int | None = typer.Option(None, "--top"),
     fmt: str = typer.Option("text", "--format"),
     output: Path | None = typer.Option(None, "--output"),
@@ -402,10 +314,7 @@ def changes_command(
 
 
 @cache_app.command("info")
-def cache_info(
-    fmt: str = typer.Option("text", "--format"),
-    output: Path | None = typer.Option(None, "--output"),
-) -> None:
+def cache_info(fmt: str = typer.Option("text", "--format"), output: Path | None = typer.Option(None, "--output")) -> None:
     """Show how many rows are stored."""
     _run(_cache_info(fmt, output))
 
@@ -444,11 +353,7 @@ def tui_command() -> None:
 
 @app.command("doctor")
 def doctor_command(
-    online: bool = typer.Option(
-        False, "--online", help="Request library/nginx from Docker Hub."
-    ),
-    fmt: str = typer.Option("text", "--format"),
-    output: Path | None = typer.Option(None, "--output"),
+    online: bool = typer.Option(False, "--online", help="Request library/nginx from Docker Hub."), fmt: str = typer.Option("text", "--format"), output: Path | None = typer.Option(None, "--output")
 ) -> None:
     """Check configuration, the database, and whether a token is set."""
     _run(_doctor(online, fmt, output))
@@ -470,16 +375,9 @@ def _run(awaitable: Coroutine[Any, Any, None]) -> None:
 async def _open() -> Service:
     service = Service(_options.config, offline=_options.offline, token=None)
     loaded = await service.open()
-    service.token = resolve_token(
-        _options.token,
-        env_name=loaded.app.dockerhub.token_env,
-    )
+    service.token = resolve_token(_options.token, env_name=loaded.app.dockerhub.token_env)
     auth.active_token = service.token
-    configure_logging(
-        loaded.app.logging.level,
-        verbose=_options.verbose,
-        debug=_options.debug,
-    )
+    configure_logging(loaded.app.logging.level, verbose=_options.verbose, debug=_options.debug)
     return service
 
 
@@ -501,77 +399,35 @@ def _start_dashboard() -> None:
 
 async def _prepare_dashboard(service: Service) -> LoadedConfig:
     loaded = await service.open()
-    service.token = resolve_token(
-        _options.token,
-        env_name=loaded.app.dockerhub.token_env,
-    )
+    service.token = resolve_token(_options.token, env_name=loaded.app.dockerhub.token_env)
     auth.active_token = service.token
-    configure_logging(
-        loaded.app.logging.level,
-        verbose=_options.verbose,
-        debug=_options.debug,
-    )
+    configure_logging(loaded.app.logging.level, verbose=_options.verbose, debug=_options.debug)
     await service.close()
     return loaded
 
 
-async def _selected(
-    service: Service,
-    repo: str | None,
-    group: str | None,
-    profile: str | None,
-    label: str | None,
-    *,
-    enabled_only: bool = False,
-) -> list[RepositorySpec]:
-    specs = service.repositories(
-        repo=repo,
-        group=group,
-        profile=profile,
-        label=label,
-        enabled_only=enabled_only,
-    )
+async def _selected(service: Service, repo: str | None, group: str | None, profile: str | None, label: str | None, *, enabled_only: bool = False) -> list[RepositorySpec]:
+    specs = service.repositories(repo=repo, group=group, profile=profile, label=label, enabled_only=enabled_only)
     if repo is not None and not specs:
         raise NotFound(f"Repository not found: {repo}.")
     return specs
 
 
-async def _repo_list(
-    repo: str | None,
-    group: str | None,
-    profile: str | None,
-    label: str | None,
-    fmt: str,
-    output: Path | None,
-    fail_on: str | None,
-) -> None:
+async def _repo_list(repo: str | None, group: str | None, profile: str | None, label: str | None, fmt: str, output: Path | None, fail_on: str | None) -> None:
     service = await _open()
     try:
         specs = await _selected(service, repo, group, profile, label)
         rows = await service.repo_rows(specs)
     finally:
         await service.close()
-    if (
-        not rows
-        and output is None
-        and fmt == "text"
-        and repo is None
-        and group is None
-        and profile is None
-        and label is None
-    ):
+    if not rows and output is None and fmt == "text" and repo is None and group is None and profile is None and label is None:
         typer.echo("No repositories are configured.")
         return
     _emit(rows, fmt, "Repositories", output)
     _fail_if_stale(rows, fail_on)
 
 
-async def _repo_add(
-    repo: str,
-    group: str | None,
-    profile: str | None,
-    labels: Sequence[str],
-) -> None:
+async def _repo_add(repo: str, group: str | None, profile: str | None, labels: Sequence[str]) -> None:
     service = await _open()
     try:
         name = service.add(repo, group=group, profile=profile, labels=list(labels))
@@ -679,18 +535,7 @@ async def _config_show(fmt: str, output: Path | None) -> None:
     _emit(rows, fmt, "Configuration", output)
 
 
-async def _sync(
-    repo: str | None,
-    group: str | None,
-    profile: str | None,
-    label: str | None,
-    force: bool,
-    concurrency: int | None,
-    stats: bool,
-    quiet: bool,
-    fmt: str,
-    output: Path | None,
-) -> None:
+async def _sync(repo: str | None, group: str | None, profile: str | None, label: str | None, force: bool, concurrency: int | None, stats: bool, quiet: bool, fmt: str, output: Path | None) -> None:
     service = await _open()
     try:
         specs = await _selected(service, repo, group, profile, label, enabled_only=True)
@@ -698,17 +543,8 @@ async def _sync(
             report = await service.sync(specs, force=force, concurrency=concurrency)
         else:
             with syncing() as on_progress:
-                report = await service.sync(
-                    specs,
-                    force=force,
-                    concurrency=concurrency,
-                    on_progress=on_progress,
-                )
-        rows = (
-            await service.stats_rows(specs, period=None, sort="pulls", top=None)
-            if stats
-            else []
-        )
+                report = await service.sync(specs, force=force, concurrency=concurrency, on_progress=on_progress)
+        rows = await service.stats_rows(specs, period=None, sort="pulls", top=None) if stats else []
     finally:
         await service.close()
     if fmt == "text" and output is None:
@@ -721,17 +557,7 @@ async def _sync(
     _raise_for_report(report)
 
 
-async def _stats(
-    repo: str | None,
-    group: str | None,
-    profile: str | None,
-    label: str | None,
-    period: str | None,
-    sort: str,
-    top: int | None,
-    fmt: str,
-    output: Path | None,
-) -> None:
+async def _stats(repo: str | None, group: str | None, profile: str | None, label: str | None, period: str | None, sort: str, top: int | None, fmt: str, output: Path | None) -> None:
     service = await _open()
     try:
         specs = await _selected(service, repo, group, profile, label)
@@ -741,17 +567,7 @@ async def _stats(
     _emit(rows, fmt, "Statistics", output)
 
 
-async def _tags(
-    repo: str | None,
-    group: str | None,
-    profile: str | None,
-    label: str | None,
-    fmt: str,
-    output: Path | None,
-    *,
-    digest: bool,
-    platforms: bool,
-) -> None:
+async def _tags(repo: str | None, group: str | None, profile: str | None, label: str | None, fmt: str, output: Path | None, *, digest: bool, platforms: bool) -> None:
     service = await _open()
     try:
         specs = await _selected(service, repo, group, profile, label)
@@ -779,16 +595,7 @@ async def _tags(
     _emit(rows, fmt, "Tags", output)
 
 
-async def _changes(
-    repo: str | None,
-    group: str | None,
-    profile: str | None,
-    label: str | None,
-    since: str | None,
-    change: str | None,
-    fmt: str,
-    output: Path | None,
-) -> None:
+async def _changes(repo: str | None, group: str | None, profile: str | None, label: str | None, since: str | None, change: str | None, fmt: str, output: Path | None) -> None:
     service = await _open()
     try:
         specs = await _selected(service, repo, group, profile, label)
@@ -837,12 +644,7 @@ async def _doctor(online: bool, fmt: str, output: Path | None) -> None:
     _emit(rows, fmt, "Doctor", output)
 
 
-def _emit(
-    rows: Sequence[dict[str, object]],
-    fmt: str,
-    title: str,
-    output: Path | None,
-) -> None:
+def _emit(rows: Sequence[dict[str, object]], fmt: str, title: str, output: Path | None) -> None:
     if fmt not in {"text", "json", "csv", "markdown"}:
         raise ConfigError("format must be text, json, csv, or markdown.")
     if fmt == "text" and output is None:
@@ -869,11 +671,7 @@ def _summary(report: SyncReport) -> dict[str, object]:
 
 
 def _raise_for_report(report: SyncReport) -> None:
-    if (
-        report.auth_failed
-        and report.succeeded == 0
-        and report.auth_failed == report.failed
-    ):
+    if report.auth_failed and report.succeeded == 0 and report.auth_failed == report.failed:
         raise AuthError("; ".join(report.errors) or "Authentication failed.")
     if report.failed or report.cancelled:
         raise SyncIncomplete("; ".join(report.errors) or "Synchronisation incomplete.")

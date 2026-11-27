@@ -58,11 +58,7 @@ def render(rows: Sequence[dict[str, object]], fmt: str, *, title: str) -> str:
     return buffer.getvalue()
 
 
-def write_text(
-    rows: Sequence[dict[str, object]],
-    title: str,
-    stream: IO[str],
-) -> None:
+def write_text(rows: Sequence[dict[str, object]], title: str, stream: IO[str]) -> None:
     """Write a boxed table. A terminal gets colour; a file stays plain."""
     if not rows:
         stream.write("No rows.\n")
@@ -77,12 +73,7 @@ def write_text(
         marked = id(row) in failed
         table.add_row(*(_cell(field, row, mark_error=marked) for field in fields))
     interactive = bool(getattr(stream, "isatty", lambda: False)())
-    console = Console(
-        file=stream,
-        force_terminal=interactive,
-        width=None if interactive else _width(rows, fields),
-        soft_wrap=True,
-    )
+    console = Console(file=stream, force_terminal=interactive, width=None if interactive else _width(rows, fields), soft_wrap=True)
     console.print(table)
 
 
@@ -92,9 +83,7 @@ def _csv(rows: Sequence[dict[str, object]]) -> str:
     writer = csv.DictWriter(buffer, fieldnames=fields)
     writer.writeheader()
     for row in rows:
-        writer.writerow(
-            {key: "" if value is None else value for key, value in row.items()}
-        )
+        writer.writerow({key: "" if value is None else value for key, value in row.items()})
     return buffer.getvalue()
 
 
@@ -107,9 +96,7 @@ def _markdown(rows: Sequence[dict[str, object]], title: str) -> str:
     lines.append("| " + " | ".join(fields) + " |")
     lines.append("| " + " | ".join("---" for _ in fields) + " |")
     for row in rows:
-        cells = [
-            "" if row.get(field) is None else str(row.get(field)) for field in fields
-        ]
+        cells = ["" if row.get(field) is None else str(row.get(field)) for field in fields]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 

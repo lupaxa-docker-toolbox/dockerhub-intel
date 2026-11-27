@@ -76,9 +76,7 @@ def test_partial_listing_does_not_report_removals() -> None:
     current = {"latest": "sha256:two"}
     events = compare_tags(previous, current, complete=False, had_complete_baseline=True)
     assert [event.change for event in events] == ["updated"]
-    finished = compare_tags(
-        previous, current, complete=True, had_complete_baseline=True
-    )
+    finished = compare_tags(previous, current, complete=True, had_complete_baseline=True)
     assert {event.change for event in finished} == {"updated", "removed"}
 
 
@@ -106,10 +104,7 @@ def test_yaml_and_json_configuration_match(tmp_path: Path) -> None:
 
 def test_duplicate_repository_is_rejected(tmp_path: Path) -> None:
     write_default_files(tmp_path)
-    (tmp_path / "repositories.yml").write_text(
-        "repositories:\n  - nginx\n  - library/nginx\n",
-        encoding="utf-8",
-    )
+    (tmp_path / "repositories.yml").write_text("repositories:\n  - nginx\n  - library/nginx\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="Duplicate repository"):
         load_config(tmp_path / "config.yml")
 
@@ -117,9 +112,7 @@ def test_duplicate_repository_is_rejected(tmp_path: Path) -> None:
 def test_unknown_configuration_key_is_rejected(tmp_path: Path) -> None:
     write_default_files(tmp_path)
     path = tmp_path / "config.yml"
-    path.write_text(
-        path.read_text(encoding="utf-8") + "extra: true\n", encoding="utf-8"
-    )
+    path.write_text(path.read_text(encoding="utf-8") + "extra: true\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="Invalid configuration"):
         load_config(path)
 
@@ -154,13 +147,9 @@ async def test_pull_decrease_is_kept_as_an_anomaly(tmp_path: Path) -> None:
         )
         assert await database.add_snapshot("library/nginx", 10, 1) is False
         assert await database.add_snapshot("library/nginx", 4, 1) is True
-        assert (
-            await database.fresh("library/nginx", "stats", 3600, enabled=True) is False
-        )
+        assert await database.fresh("library/nginx", "stats", 3600, enabled=True) is False
         await database.mark_fresh("library/nginx", "stats", complete=True)
-        assert (
-            await database.fresh("library/nginx", "stats", 3600, enabled=True) is True
-        )
+        assert await database.fresh("library/nginx", "stats", 3600, enabled=True) is True
         await database.apply_retention(0)
         counts = await database.counts()
     finally:
@@ -175,15 +164,7 @@ async def test_missing_repository_is_not_an_authentication_error() -> None:
         return httpx.Response(404, json={"message": "object not found"})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token=None,
-            timeout=5,
-            retries=0,
-            page_size=10,
-            client=http,
-        )
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token=None, timeout=5, retries=0, page_size=10, client=http)
         assert await client.repository("library/missing") is None
 
 
@@ -195,15 +176,7 @@ async def test_personal_access_token_uses_the_jwt_scheme() -> None:
         return httpx.Response(200, json={"description": "web", "pull_count": 1})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token="dckr_pat_example",
-            timeout=5,
-            retries=0,
-            page_size=10,
-            client=http,
-        )
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token="dckr_pat_example", timeout=5, retries=0, page_size=10, client=http)
         info = await client.repository("library/nginx")
     assert info is not None
     assert seen == ["JWT dckr_pat_example"]
@@ -218,13 +191,7 @@ async def test_issued_jwt_uses_the_bearer_scheme() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token="eyJhbGciOiJIUzI1NiJ9.payload.signature",
-            timeout=5,
-            retries=0,
-            page_size=10,
-            client=http,
+            api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token="eyJhbGciOiJIUzI1NiJ9.payload.signature", timeout=5, retries=0, page_size=10, client=http
         )
         await client.repository("library/nginx")
     assert seen == ["Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature"]
@@ -235,31 +202,13 @@ async def test_rejected_token_is_an_authentication_error() -> None:
         return httpx.Response(401, json={"message": "incorrect"})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token="secret-token",
-            timeout=5,
-            retries=0,
-            page_size=10,
-            client=http,
-        )
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token="secret-token", timeout=5, retries=0, page_size=10, client=http)
         with pytest.raises(AuthError):
             await client.repository("library/nginx")
 
 
 async def test_write_requests_are_rejected() -> None:
     async with httpx.AsyncClient() as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token=None,
-            timeout=5,
-            retries=0,
-            page_size=10,
-            client=http,
-        )
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token=None, timeout=5, retries=0, page_size=10, client=http)
         with pytest.raises(RuntimeError, match="Only read requests"):
-            await client._json(
-                "POST", "https://hub.docker.com/v2/repositories/library/nginx/"
-            )
+            await client._json("POST", "https://hub.docker.com/v2/repositories/library/nginx/")

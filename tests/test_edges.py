@@ -18,20 +18,11 @@ from typer.testing import CliRunner
 from lupaxa.dockerhub_intel.checks.stale import stale_state
 from lupaxa.dockerhub_intel.cli import app
 from lupaxa.dockerhub_intel.config.defaults import write_default_files
-from lupaxa.dockerhub_intel.config.editor import (
-    add_repository,
-    set_group,
-    set_profile,
-)
+from lupaxa.dockerhub_intel.config.editor import add_repository, set_group, set_profile
 from lupaxa.dockerhub_intel.config.loader import load_config
 from lupaxa.dockerhub_intel.config.models import AppConfig, RepositoryFile
 from lupaxa.dockerhub_intel.config.paths import config_directory, default_config_file
-from lupaxa.dockerhub_intel.constants import (
-    EXIT_AUTH,
-    EXIT_CONFIG,
-    EXIT_SUCCESS,
-    EXIT_SYNC,
-)
+from lupaxa.dockerhub_intel.constants import EXIT_AUTH, EXIT_CONFIG, EXIT_SUCCESS, EXIT_SYNC
 from lupaxa.dockerhub_intel.dockerhub.client import HubClient
 from lupaxa.dockerhub_intel.dockerhub.names import canonical_repository
 from lupaxa.dockerhub_intel.dockerhub.rate_limit import RateLimit
@@ -73,10 +64,7 @@ def test_names_and_periods_reject_bad_values() -> None:
     assert growth_for([later], days=7).text == "N/A"
 
 
-def test_configuration_rejects_bad_files(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_configuration_rejects_bad_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     with pytest.raises(ConfigError, match="not found"):
         load_config(tmp_path / "missing.yml")
@@ -101,31 +89,21 @@ def test_configuration_rejects_bad_files(
 
 def test_model_rules() -> None:
     with pytest.raises(ValueError, match="https"):
-        AppConfig.model_validate(
-            {"version": 1, "dockerhub": {"api_url": "http://example"}}
-        )
+        AppConfig.model_validate({"version": 1, "dockerhub": {"api_url": "http://example"}})
     with pytest.raises(ValueError, match="version must be 1"):
         AppConfig.model_validate({"version": 2})
     with pytest.raises(ValueError, match="Duplicate"):
         RepositoryFile.model_validate({"repositories": ["nginx", "library/nginx"]})
     with pytest.raises(ValueError, match="Unknown check"):
-        RepositoryFile.model_validate(
-            {"repositories": [{"repo": "nginx", "checks": {"nope": True}}]}
-        )
+        RepositoryFile.model_validate({"repositories": [{"repo": "nginx", "checks": {"nope": True}}]})
 
 
 def test_editor_updates_json_and_rejects_unknown_profiles(tmp_path: Path) -> None:
     write_default_files(tmp_path)
     config = tmp_path / "config.yml"
-    text = config.read_text(encoding="utf-8").replace(
-        "repositories: repositories.yml",
-        "repositories: repositories.json",
-    )
+    text = config.read_text(encoding="utf-8").replace("repositories: repositories.yml", "repositories: repositories.json")
     config.write_text(text, encoding="utf-8")
-    (tmp_path / "repositories.json").write_text(
-        '{"repositories": []}\n',
-        encoding="utf-8",
-    )
+    (tmp_path / "repositories.json").write_text('{"repositories": []}\n', encoding="utf-8")
     loaded = load_config(config)
     add_repository(loaded, "nginx")
     loaded = load_config(config)
@@ -156,22 +134,11 @@ async def test_client_retries_pages_and_bad_payloads() -> None:
         attempts["repository"] += 1
         if attempts["repository"] == 1:
             return httpx.Response(429, headers={"Retry-After": "0"})
-        return httpx.Response(
-            200,
-            json={"description": "web", "is_private": False, "pull_count": 4},
-        )
+        return httpx.Response(200, json={"description": "web", "is_private": False, "pull_count": 4})
 
     transport = httpx.MockTransport(repository_handler)
     async with httpx.AsyncClient(transport=transport) as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token=None,
-            timeout=5,
-            retries=1,
-            page_size=1,
-            client=http,
-        )
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token=None, timeout=5, retries=1, page_size=1, client=http)
         info = await client.repository("library/nginx")
     assert info is not None
     assert info.pull_count == 4
@@ -186,9 +153,7 @@ async def test_client_retries_pages_and_bad_payloads() -> None:
                     {
                         "name": "latest",
                         "digest": "sha256:one",
-                        "images": [
-                            {"os": "linux", "architecture": "arm64", "variant": "v8"}
-                        ],
+                        "images": [{"os": "linux", "architecture": "arm64", "variant": "v8"}],
                     },
                     "skip",
                 ],
@@ -197,31 +162,13 @@ async def test_client_retries_pages_and_bad_payloads() -> None:
         )
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(tags_handler)) as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token=None,
-            timeout=5,
-            retries=0,
-            page_size=1,
-            client=http,
-        )
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token=None, timeout=5, retries=0, page_size=1, client=http)
         page = await client.tags("library/nginx")
     assert page.complete is False
     assert page.tags[0].platforms == ("linux/arm64/v8",)
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda request: httpx.Response(500))
-    ) as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token=None,
-            timeout=5,
-            retries=0,
-            page_size=1,
-            client=http,
-        )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(500))) as http:
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token=None, timeout=5, retries=0, page_size=1, client=http)
         with pytest.raises(HubError):
             await client.repository("library/nginx")
 
@@ -237,31 +184,17 @@ async def test_rate_limit_waits_for_a_shared_pause() -> None:
     assert limiter.observe(429, {"Retry-After": "0"}) == 0
     await limiter.wait()
     assert limiter.pauses == 0
-    exhausted = limiter.observe(
-        200,
-        {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "0.05"},
-    )
+    exhausted = limiter.observe(200, {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "0.05"})
     assert exhausted == 0.05
     await limiter.wait()
     assert limiter.pauses == 1
     assert seen[-1] == 0
-    registry = limiter.observe(
-        200,
-        {"RateLimit-Remaining": "0;w=3600", "RateLimit-Reset": "0"},
-    )
+    registry = limiter.observe(200, {"RateLimit-Remaining": "0;w=3600", "RateLimit-Reset": "0"})
     assert registry == 0
 
 
 def test_sync_progress_names_the_repository_and_a_rate_limit_wait() -> None:
-    report = SyncReport(
-        repositories=2,
-        succeeded=1,
-        latest="library/nginx",
-        requests=3,
-        cache_hits=1,
-        rate_wait=65,
-        rate_pauses=2,
-    )
+    report = SyncReport(repositories=2, succeeded=1, latest="library/nginx", requests=3, cache_hits=1, rate_wait=65, rate_pauses=2)
     text = status_line(report)
     assert "library/nginx" in text
     assert "1/2" in text
@@ -270,10 +203,7 @@ def test_sync_progress_names_the_repository_and_a_rate_limit_wait() -> None:
         update(report)
         update(report)
     buffer = io.StringIO()
-    print_sync(
-        SyncReport(repositories=1, succeeded=1, requests=2, elapsed=1.25),
-        buffer,
-    )
+    print_sync(SyncReport(repositories=1, succeeded=1, requests=2, elapsed=1.25), buffer)
     summary = buffer.getvalue()
     assert "Synchronisation completed" in summary
     assert "Successful: 1" in summary
@@ -282,10 +212,7 @@ def test_sync_progress_names_the_repository_and_a_rate_limit_wait() -> None:
     assert "┃" not in summary
 
 
-async def test_sync_failure_modes(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+async def test_sync_failure_modes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     profiles = config.parent / "profiles.yml"
     profiles.write_text(
@@ -305,10 +232,7 @@ profiles:
         + "\n",
         encoding="utf-8",
     )
-    (config.parent / "repositories.yml").write_text(
-        "repositories:\n  - library/nginx\n  - library/missing\n",
-        encoding="utf-8",
-    )
+    (config.parent / "repositories.yml").write_text("repositories:\n  - library/nginx\n  - library/missing\n", encoding="utf-8")
     loaded = load_config(config)
     database = Database(tmp_path / "data" / "cache.sqlite")
     await database.open()
@@ -342,26 +266,10 @@ profiles:
                 },
             )
         )
-        router.get("https://hub.docker.com/v2/repositories/library/missing/").mock(
-            return_value=httpx.Response(404, json={"message": "object not found"})
-        )
-        router.get(url__regex=r".*/library/missing/tags.*").mock(
-            return_value=httpx.Response(404, json={"message": "object not found"})
-        )
-        report = await synchronise(
-            loaded,
-            database,
-            loaded.repositories.repositories,
-            token=None,
-            force=True,
-        )
-        cached = await synchronise(
-            loaded,
-            database,
-            loaded.select(repo="library/nginx"),
-            token=None,
-            force=False,
-        )
+        router.get("https://hub.docker.com/v2/repositories/library/missing/").mock(return_value=httpx.Response(404, json={"message": "object not found"}))
+        router.get(url__regex=r".*/library/missing/tags.*").mock(return_value=httpx.Response(404, json={"message": "object not found"}))
+        report = await synchronise(loaded, database, loaded.repositories.repositories, token=None, force=True)
+        cached = await synchronise(loaded, database, loaded.select(repo="library/nginx"), token=None, force=False)
     assert report.succeeded == 2
     assert cached.succeeded == 1
     empty = await synchronise(loaded, database, [], token=None, force=True)
@@ -371,29 +279,15 @@ profiles:
     assert counts["tags"] == 1
 
 
-async def test_authentication_failure_is_recorded(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+async def test_authentication_failure_is_recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
-    (config.parent / "repositories.yml").write_text(
-        "repositories:\n  - library/nginx\n",
-        encoding="utf-8",
-    )
+    (config.parent / "repositories.yml").write_text("repositories:\n  - library/nginx\n", encoding="utf-8")
     loaded = load_config(config)
     database = Database(tmp_path / "data" / "cache.sqlite")
     await database.open()
     with respx.mock(assert_all_called=False) as router:
-        router.get(url__regex=r"https://hub.docker.com/.*").mock(
-            return_value=httpx.Response(401, json={"message": "no"})
-        )
-        report = await synchronise(
-            loaded,
-            database,
-            loaded.repositories.repositories,
-            token="secret",
-            force=True,
-        )
+        router.get(url__regex=r"https://hub.docker.com/.*").mock(return_value=httpx.Response(401, json={"message": "no"}))
+        report = await synchronise(loaded, database, loaded.repositories.repositories, token="secret", force=True)
     await database.close()
     assert report.auth_failed == 1
 
@@ -421,22 +315,13 @@ async def test_retention_keeps_the_newest_snapshot(tmp_path: Path) -> None:
     assert remaining[0].pull_count == 2
 
 
-def test_command_formats_sync_and_failure_options(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_command_formats_sync_and_failure_options(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     output = tmp_path / "report.md"
-    listed = runner.invoke(
-        app,
-        ["--config", str(config), "repo", "list", "--output", str(output)],
-    )
+    listed = runner.invoke(app, ["--config", str(config), "repo", "list", "--output", str(output)])
     assert listed.exit_code == EXIT_SUCCESS
     assert output.read_text(encoding="utf-8").startswith("No rows.")
-    invalid = runner.invoke(
-        app,
-        ["--config", str(config), "repo", "list", "--format", "xml"],
-    )
+    invalid = runner.invoke(app, ["--config", str(config), "repo", "list", "--format", "xml"])
     assert invalid.exit_code == EXIT_CONFIG
     with respx.mock(assert_all_called=False) as router:
         router.get("https://hub.docker.com/v2/repositories/library/nginx/").mock(
@@ -477,30 +362,15 @@ def test_command_formats_sync_and_failure_options(
     assert synced.exit_code == EXIT_SUCCESS
     assert "succeeded" in synced.stdout
     assert doctor.exit_code == EXIT_SUCCESS
-    changed = runner.invoke(
-        app,
-        ["--config", str(config), "changes", "--since", "24h", "--type", "tag-added"],
-    )
+    changed = runner.invoke(app, ["--config", str(config), "changes", "--since", "24h", "--type", "tag-added"])
     assert changed.exit_code == EXIT_SUCCESS
-    bad_period = runner.invoke(
-        app,
-        ["--config", str(config), "stats", "--period", "1y"],
-    )
+    bad_period = runner.invoke(app, ["--config", str(config), "stats", "--period", "1y"])
     assert bad_period.exit_code == EXIT_CONFIG
     profiles = (config.parent / "profiles.yml").read_text(encoding="utf-8")
-    (config.parent / "profiles.yml").write_text(
-        profiles.replace("stale: false", "stale: true", 1),
-        encoding="utf-8",
-    )
-    failed = runner.invoke(
-        app,
-        ["--config", str(config), "repo", "list", "--fail-on", "stale"],
-    )
+    (config.parent / "profiles.yml").write_text(profiles.replace("stale: false", "stale: true", 1), encoding="utf-8")
+    failed = runner.invoke(app, ["--config", str(config), "repo", "list", "--fail-on", "stale"])
     assert failed.exit_code == 6
-    unknown = runner.invoke(
-        app,
-        ["--config", str(config), "repo", "list", "--fail-on", "missing"],
-    )
+    unknown = runner.invoke(app, ["--config", str(config), "repo", "list", "--fail-on", "missing"])
     assert unknown.exit_code == EXIT_CONFIG
 
 
@@ -511,53 +381,28 @@ def test_module_entrypoint(monkeypatch: pytest.MonkeyPatch) -> None:
     assert exc.value.code == EXIT_SUCCESS
 
 
-def test_sync_command_reports_authentication_failure(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_sync_command_reports_authentication_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     runner.invoke(app, ["--config", str(config), "repo", "add", "nginx"])
     with respx.mock(assert_all_called=False) as router:
-        router.get(url__regex=r"https://hub.docker.com/.*").mock(
-            return_value=httpx.Response(401)
-        )
-        result = runner.invoke(
-            app,
-            ["--config", str(config), "--token", "secret", "sync"],
-        )
+        router.get(url__regex=r"https://hub.docker.com/.*").mock(return_value=httpx.Response(401))
+        result = runner.invoke(app, ["--config", str(config), "--token", "secret", "sync"])
     assert result.exit_code == EXIT_AUTH
 
 
-def test_sync_command_reports_an_incomplete_run(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_sync_command_reports_an_incomplete_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
-    config.write_text(
-        config.read_text(encoding="utf-8").replace("retries: 3", "retries: 0"),
-        encoding="utf-8",
-    )
+    config.write_text(config.read_text(encoding="utf-8").replace("retries: 3", "retries: 0"), encoding="utf-8")
     runner.invoke(app, ["--config", str(config), "repo", "add", "nginx"])
     with respx.mock(assert_all_called=False) as router:
-        router.get(url__regex=r"https://hub.docker.com/.*").mock(
-            return_value=httpx.Response(500)
-        )
-        result = runner.invoke(
-            app,
-            ["--config", str(config), "sync", "--quiet", "--concurrency", "1"],
-        )
+        router.get(url__regex=r"https://hub.docker.com/.*").mock(return_value=httpx.Response(500))
+        result = runner.invoke(app, ["--config", str(config), "sync", "--quiet", "--concurrency", "1"])
     assert result.exit_code == EXIT_SYNC
 
 
-async def test_cancelled_sync_is_recorded(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+async def test_cancelled_sync_is_recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
-    (config.parent / "repositories.yml").write_text(
-        "repositories:\n  - library/nginx\n",
-        encoding="utf-8",
-    )
+    (config.parent / "repositories.yml").write_text("repositories:\n  - library/nginx\n", encoding="utf-8")
     loaded = load_config(config)
     database = Database(tmp_path / "data" / "cache.sqlite")
     await database.open()
@@ -566,15 +411,7 @@ async def test_cancelled_sync_is_recorded(
         await asyncio.Event().wait()
 
     monkeypatch.setattr(HubClient, "repository", _hang)
-    task = asyncio.create_task(
-        synchronise(
-            loaded,
-            database,
-            loaded.repositories.repositories,
-            token=None,
-            force=True,
-        )
-    )
+    task = asyncio.create_task(synchronise(loaded, database, loaded.repositories.repositories, token=None, force=True))
     await asyncio.sleep(0.05)
     task.cancel()
     done, pending = await asyncio.wait({task}, timeout=1)
@@ -591,12 +428,7 @@ async def test_cancelled_sync_is_recorded(
 def test_smaller_branches(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     moment = datetime(2026, 11, 19, tzinfo=UTC)
     previous = {"latest": "sha256:one"}
-    added = compare_tags(
-        previous,
-        {"latest": "sha256:one", "new": "sha256:two"},
-        complete=True,
-        had_complete_baseline=True,
-    )
+    added = compare_tags(previous, {"latest": "sha256:one", "new": "sha256:two"}, complete=True, had_complete_baseline=True)
     assert added[0].change == "new"
     close = [
         Observation(moment, 5),
@@ -637,15 +469,7 @@ async def test_network_error_then_success_and_forbidden() -> None:
 
     transport = httpx.MockTransport(handler)
     async with httpx.AsyncClient(transport=transport) as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token=None,
-            timeout=5,
-            retries=1,
-            page_size=1,
-            client=http,
-        )
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token=None, timeout=5, retries=1, page_size=1, client=http)
         info = await client.repository("library/nginx")
     assert info is not None
 
@@ -653,15 +477,7 @@ async def test_network_error_then_success_and_forbidden() -> None:
         return httpx.Response(403)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(forbidden)) as http:
-        client = HubClient(
-            api_url="https://hub.docker.com/v2",
-            registry_url="https://registry-1.docker.io",
-            token="secret",
-            timeout=5,
-            retries=0,
-            page_size=1,
-            client=http,
-        )
+        client = HubClient(api_url="https://hub.docker.com/v2", registry_url="https://registry-1.docker.io", token="secret", timeout=5, retries=0, page_size=1, client=http)
         with pytest.raises(HubError, match="Permission"):
             await client.repository("library/nginx")
 

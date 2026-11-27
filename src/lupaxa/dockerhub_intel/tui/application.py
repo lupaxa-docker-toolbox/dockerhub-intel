@@ -18,11 +18,7 @@ from textual.widgets import DataTable, Footer, Header, Input, Static
 from lupaxa.dockerhub_intel.app import Service
 from lupaxa.dockerhub_intel.errors import ConfigError, HubError
 from lupaxa.dockerhub_intel.reports.progress import status_line
-from lupaxa.dockerhub_intel.reports.render import (
-    column_heading,
-    paint_cell,
-    table_fields,
-)
+from lupaxa.dockerhub_intel.reports.render import column_heading, paint_cell, table_fields
 
 __all__ = ["Dashboard", "RepoDetail", "run_dashboard"]
 
@@ -46,10 +42,7 @@ class RepoDetail(ModalScreen[None]):
                 for field, value in _detail_pairs(self.shown):
                     with Horizontal(classes="detail-row"):
                         yield Static(field, classes="detail-field")
-                        yield Static(
-                            _detail_value(field, value),
-                            classes="detail-value",
-                        )
+                        yield Static(_detail_value(field, value), classes="detail-value")
 
 
 class Dashboard(App[None]):
@@ -215,12 +208,7 @@ class Dashboard(App[None]):
             return
         self._summary("Synchronising…")
         try:
-            report = await self.service.sync(
-                self.service.repositories(enabled_only=True),
-                force=False,
-                concurrency=None,
-                on_progress=lambda item: self._summary(status_line(item)),
-            )
+            report = await self.service.sync(self.service.repositories(enabled_only=True), force=False, concurrency=None, on_progress=lambda item: self._summary(status_line(item)))
         except asyncio.CancelledError:
             await self._reload()
             self._summary("Synchronisation cancelled.")
@@ -249,22 +237,9 @@ class Dashboard(App[None]):
         folded = query.casefold()
         table = self.query_one(DataTable)
         table.clear()
-        rows = sorted(
-            self._rows,
-            key=lambda row: str(row.get("repository") or "").casefold(),
-        )
+        rows = sorted(self._rows, key=lambda row: str(row.get("repository") or "").casefold())
         for row in rows:
-            haystack = " ".join(
-                str(row.get(key) or "")
-                for key in (
-                    "repository",
-                    "visibility",
-                    "group",
-                    "profile",
-                    "status",
-                    "stale",
-                )
-            )
+            haystack = " ".join(str(row.get(key) or "") for key in ("repository", "visibility", "group", "profile", "status", "stale"))
             if folded and folded not in haystack.casefold():
                 continue
             cells = [paint_cell(field, row) for field in self._fields]

@@ -88,18 +88,11 @@ repositories: []
 def write_default_files(directory: Path) -> Path:
     """Create the default files when config.yml is absent. Existing files stay."""
     config = directory / "config.yml"
-    generate_default_files(
-        (config, directory / "profiles.yml", directory / "repositories.yml"),
-        force=False,
-    )
+    generate_default_files((config, directory / "profiles.yml", directory / "repositories.yml"), force=False)
     return config
 
 
-def generate_default_files(
-    paths: tuple[Path, Path, Path],
-    *,
-    force: bool,
-) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
+def generate_default_files(paths: tuple[Path, Path, Path], *, force: bool) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
     """Write config, profiles, and repositories. Return paths written, then kept."""
     directory = paths[0].parent
     directory.mkdir(parents=True, exist_ok=True)

@@ -12,12 +12,7 @@ from pydantic import ValidationError
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from lupaxa.dockerhub_intel.config.models import (
-    AppConfig,
-    ProfileFile,
-    RepositoryFile,
-    RepositorySpec,
-)
+from lupaxa.dockerhub_intel.config.models import AppConfig, ProfileFile, RepositoryFile, RepositorySpec
 from lupaxa.dockerhub_intel.config.paths import config_directory, default_config_file
 from lupaxa.dockerhub_intel.config.profiles import ResolvedProfile, resolve_profile
 from lupaxa.dockerhub_intel.errors import ConfigError
@@ -41,15 +36,7 @@ class LoadedConfig:
         name = spec.profile or self.app.defaults.profile
         return resolve_profile(self.profiles.profiles, name, spec.checks)
 
-    def select(
-        self,
-        *,
-        repo: str | None = None,
-        group: str | None = None,
-        profile: str | None = None,
-        label: str | None = None,
-        enabled_only: bool = False,
-    ) -> list[RepositorySpec]:
+    def select(self, *, repo: str | None = None, group: str | None = None, profile: str | None = None, label: str | None = None, enabled_only: bool = False) -> list[RepositorySpec]:
         """Return repositories matching every supplied filter."""
         chosen: list[RepositorySpec] = []
         for spec in self.repositories.repositories:
@@ -59,10 +46,7 @@ class LoadedConfig:
                 continue
             if group is not None and spec.group != group:
                 continue
-            if (
-                profile is not None
-                and (spec.profile or self.app.defaults.profile) != profile
-            ):
+            if profile is not None and (spec.profile or self.app.defaults.profile) != profile:
                 continue
             if label is not None and label not in spec.labels:
                 continue
@@ -87,11 +71,7 @@ def load_config(path: Path | None = None) -> LoadedConfig:
     profiles_path = _resolve(root, app.files.profiles)
     repositories_path = _resolve(root, app.files.repositories)
     profiles = _model(ProfileFile, _read_mapping(profiles_path), profiles_path)
-    repositories = _model(
-        RepositoryFile,
-        _read_mapping(repositories_path),
-        repositories_path,
-    )
+    repositories = _model(RepositoryFile, _read_mapping(repositories_path), repositories_path)
     _validate_graph(app, profiles, repositories)
     return LoadedConfig(config_path, app, profiles, repositories)
 
@@ -137,11 +117,7 @@ def _model(kind: type[ModelT], payload: dict[str, object], path: Path) -> ModelT
         raise ConfigError(_validation_message(path, exc)) from exc
 
 
-def _validate_graph(
-    app: AppConfig,
-    profiles: ProfileFile,
-    repositories: RepositoryFile,
-) -> None:
+def _validate_graph(app: AppConfig, profiles: ProfileFile, repositories: RepositoryFile) -> None:
     try:
         AppConfig.model_validate(app.model_dump())
         for name in profiles.profiles:
@@ -164,9 +140,7 @@ def _apply_environment(app: AppConfig) -> AppConfig:
         try:
             data["sync"]["concurrency"] = int(concurrency)
         except ValueError as exc:
-            raise ConfigError(
-                "DOCKERHUB_INTEL_CONCURRENCY must be an integer."
-            ) from exc
+            raise ConfigError("DOCKERHUB_INTEL_CONCURRENCY must be an integer.") from exc
     level = os.environ.get("DOCKERHUB_INTEL_LOG_LEVEL")
     if level is not None and level.strip() != "":
         data["logging"]["level"] = level.strip().upper()

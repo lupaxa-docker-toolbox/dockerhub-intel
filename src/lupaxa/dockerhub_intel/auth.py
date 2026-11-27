@@ -17,12 +17,7 @@ TOKEN_ENV: Final[str] = "DOCKERHUB_TOKEN"  # noqa: S105
 active_token: str | None = None
 
 
-def resolve_token(
-    cli_token: str | None,
-    *,
-    environ: Mapping[str, str] | None = None,
-    env_name: str = TOKEN_ENV,
-) -> str | None:
+def resolve_token(cli_token: str | None, *, environ: Mapping[str, str] | None = None, env_name: str = TOKEN_ENV) -> str | None:
     """Return the CLI token, otherwise the environment token, otherwise none."""
     source = os.environ if environ is None else environ
     for candidate in (cli_token, source.get(env_name)):

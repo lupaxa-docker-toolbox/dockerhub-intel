@@ -33,15 +33,7 @@ PROGRAM_VERSION_STRING: Final[str] = f"{PROGRAM_NAME} v{PROGRAM_VERSION}"
 DEFAULT_PROFILE: Final[str] = "standard"
 UNGROUPED: Final[str] = "ungrouped"
 
-CHECK_NAMES: Final[tuple[str, ...]] = (
-    "metadata",
-    "stats",
-    "tags",
-    "digests",
-    "architectures",
-    "image_details",
-    "stale",
-)
+CHECK_NAMES: Final[tuple[str, ...]] = ("metadata", "stats", "tags", "digests", "architectures", "image_details", "stale")
 
 EXIT_SUCCESS: Final[int] = 0
 EXIT_ERROR: Final[int] = 1

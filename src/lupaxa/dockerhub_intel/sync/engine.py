@@ -41,14 +41,7 @@ class SyncReport:
 
 
 async def synchronise(
-    loaded: LoadedConfig,
-    database: Database,
-    repos: list[RepositorySpec],
-    *,
-    token: str | None,
-    force: bool,
-    concurrency: int | None = None,
-    on_progress: Callable[[SyncReport], None] | None = None,
+    loaded: LoadedConfig, database: Database, repos: list[RepositorySpec], *, token: str | None, force: bool, concurrency: int | None = None, on_progress: Callable[[SyncReport], None] | None = None
 ) -> SyncReport:
     """Refresh stale checks for the selected repositories."""
     report = SyncReport(repositories=len(repos))
@@ -78,12 +71,7 @@ async def synchronise(
     _publish(report, client)
     started = time.perf_counter()
     try:
-        await asyncio.gather(
-            *[
-                _one(loaded, database, client, semaphore, run_id, spec, force, report)
-                for spec in repos
-            ]
-        )
+        await asyncio.gather(*[_one(loaded, database, client, semaphore, run_id, spec, force, report) for spec in repos])
     except asyncio.CancelledError:
         report.cancelled = True
         await database.finish_run(run_id, "cancelled")
@@ -98,43 +86,16 @@ async def synchronise(
     return report
 
 
-async def _one(
-    loaded: LoadedConfig,
-    database: Database,
-    client: HubClient,
-    semaphore: asyncio.Semaphore,
-    run_id: int,
-    spec: RepositorySpec,
-    force: bool,
-    report: SyncReport,
-) -> None:
+async def _one(loaded: LoadedConfig, database: Database, client: HubClient, semaphore: asyncio.Semaphore, run_id: int, spec: RepositorySpec, force: bool, report: SyncReport) -> None:
     async with semaphore:
         profile = loaded.resolved(spec)
         report.latest = spec.repo
         _publish(report, client)
         try:
             if profile.enabled["metadata"] or profile.enabled["stats"]:
-                await _metadata(
-                    loaded,
-                    database,
-                    client,
-                    run_id,
-                    spec,
-                    profile.enabled,
-                    force,
-                    report,
-                )
+                await _metadata(loaded, database, client, run_id, spec, profile.enabled, force, report)
             if _wants_tags(profile.enabled):
-                await _tags(
-                    loaded,
-                    database,
-                    client,
-                    run_id,
-                    spec,
-                    profile.enabled,
-                    force,
-                    report,
-                )
+                await _tags(loaded, database, client, run_id, spec, profile.enabled, force, report)
             if profile.enabled["stale"] and loaded.app.checks.stale.enabled:
                 await _stale(loaded, database, run_id, spec)
             report.succeeded += 1
@@ -157,35 +118,20 @@ def _wants_tags(enabled: dict[str, bool]) -> bool:
     return any(enabled[name] for name in names)
 
 
-async def _metadata(
-    loaded: LoadedConfig,
-    database: Database,
-    client: HubClient,
-    run_id: int,
-    spec: RepositorySpec,
-    enabled: dict[str, bool],
-    force: bool,
-    report: SyncReport,
-) -> None:
+async def _metadata(loaded: LoadedConfig, database: Database, client: HubClient, run_id: int, spec: RepositorySpec, enabled: dict[str, bool], force: bool, report: SyncReport) -> None:
     cache = loaded.app.cache
     category = "stats" if enabled["stats"] else "metadata"
     ttl = cache.stats_ttl if category == "stats" else cache.metadata_ttl
-    if not force and await database.fresh(
-        spec.repo, category, ttl, enabled=cache.enabled
-    ):
+    if not force and await database.fresh(spec.repo, category, ttl, enabled=cache.enabled):
         report.cache_hits += 1
         await database.add_result(run_id, spec.repo, category, "cached", None)
         return
     info = await client.repository(spec.repo)
     if info is None:
         await database.record_error(spec.repo, "Repository not found.")
-        await database.add_result(
-            run_id, spec.repo, category, "unavailable", "Repository not found."
-        )
+        await database.add_result(run_id, spec.repo, category, "unavailable", "Repository not found.")
         return
-    visibility = (
-        None if info.private is None else ("private" if info.private else "public")
-    )
+    visibility = None if info.private is None else ("private" if info.private else "public")
     await database.save_repository(
         repo=spec.repo,
         description=info.description,
@@ -206,47 +152,21 @@ async def _metadata(
     await database.add_result(run_id, spec.repo, category, "ok", None)
 
 
-async def _tags(
-    loaded: LoadedConfig,
-    database: Database,
-    client: HubClient,
-    run_id: int,
-    spec: RepositorySpec,
-    enabled: dict[str, bool],
-    force: bool,
-    report: SyncReport,
-) -> None:
+async def _tags(loaded: LoadedConfig, database: Database, client: HubClient, run_id: int, spec: RepositorySpec, enabled: dict[str, bool], force: bool, report: SyncReport) -> None:
     cache = loaded.app.cache
-    if not force and await database.fresh(
-        spec.repo, "tags", cache.tags_ttl, enabled=cache.enabled
-    ):
+    if not force and await database.fresh(spec.repo, "tags", cache.tags_ttl, enabled=cache.enabled):
         report.cache_hits += 1
         await database.add_result(run_id, spec.repo, "tags", "cached", None)
         return
     page = await client.tags(spec.repo)
-    previous = (
-        await database.tag_map(spec.repo)
-        if await database.tag_listing_was_complete(spec.repo)
-        else None
-    )
+    previous = await database.tag_map(spec.repo) if await database.tag_listing_was_complete(spec.repo) else None
     had = previous is not None
     current = {tag.name: tag.digest for tag in page.tags}
-    events = compare_tags(
-        previous,
-        current,
-        complete=page.complete,
-        had_complete_baseline=had,
-    )
+    events = compare_tags(previous, current, complete=page.complete, had_complete_baseline=had)
     stored = [_stored(tag) for tag in page.tags]
     await database.replace_tags(spec.repo, stored, complete=page.complete)
     if events:
-        await database.add_events(
-            spec.repo,
-            [
-                (event.name, event.change, event.old_digest, event.new_digest)
-                for event in events
-            ],
-        )
+        await database.add_events(spec.repo, [(event.name, event.change, event.old_digest, event.new_digest) for event in events])
     await database.mark_fresh(spec.repo, "tags", complete=page.complete)
     if enabled["digests"] or enabled["architectures"] or enabled["image_details"]:
         await database.mark_fresh(spec.repo, "manifests", complete=page.complete)
@@ -259,19 +179,10 @@ async def _tags(
             await database.add_result(run_id, spec.repo, check, status, page.error)
 
 
-async def _stale(
-    loaded: LoadedConfig,
-    database: Database,
-    run_id: int,
-    spec: RepositorySpec,
-) -> None:
+async def _stale(loaded: LoadedConfig, database: Database, run_id: int, spec: RepositorySpec) -> None:
     row = await database.repository_row(spec.repo)
     updated = None if row is None else _moment(row.get("updated_at"))
-    state = stale_state(
-        updated,
-        enabled=True,
-        threshold_days=loaded.app.checks.stale.repository_days,
-    )
+    state = stale_state(updated, enabled=True, threshold_days=loaded.app.checks.stale.repository_days)
     await database.add_result(run_id, spec.repo, "stale", state.lower(), None)
 
 
@@ -296,11 +207,4 @@ def _moment(value: object) -> datetime | None:
 
 
 def _stored(tag: TagInfo) -> StoredTag:
-    return StoredTag(
-        name=tag.name,
-        updated_at=tag.updated_at,
-        full_size=tag.full_size,
-        digest=tag.digest,
-        media_type=tag.media_type,
-        platforms=tag.platforms,
-    )
+    return StoredTag(name=tag.name, updated_at=tag.updated_at, full_size=tag.full_size, digest=tag.digest, media_type=tag.media_type, platforms=tag.platforms)

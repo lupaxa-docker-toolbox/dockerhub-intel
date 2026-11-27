@@ -24,13 +24,7 @@ from lupaxa.dockerhub_intel.constants import EXIT_CONFIG, EXIT_SUCCESS
 from lupaxa.dockerhub_intel.errors import ConfigError, NotFound
 from lupaxa.dockerhub_intel.logging_setup import configure_logging
 from lupaxa.dockerhub_intel.sync.engine import SyncReport
-from lupaxa.dockerhub_intel.tui.application import (
-    Dashboard,
-    RepoDetail,
-    _detail_pairs,
-    _painted,
-    run_dashboard,
-)
+from lupaxa.dockerhub_intel.tui.application import Dashboard, RepoDetail, _detail_pairs, _painted, run_dashboard
 
 runner = CliRunner()
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -50,9 +44,7 @@ def _isolate(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return config / "config.yml"
 
 
-def test_config_init_writes_defaults_and_force_replaces_them(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_config_init_writes_defaults_and_force_replaces_them(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("DOCKERHUB_INTEL_CONFIG_DIR", str(tmp_path / "config"))
     monkeypatch.setenv("DOCKERHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
     created = runner.invoke(app, ["config", "init"])
@@ -91,44 +83,29 @@ def test_config_init_writes_a_missing_file_and_keeps_the_others(tmp_path: Path) 
     assert "Kept" in _plain(again.stdout)
 
 
-def test_repository_commands_round_trip(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_repository_commands_round_trip(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
-    added = runner.invoke(
-        app, ["--config", str(config), "repo", "add", "nginx", "--label", "web"]
-    )
+    added = runner.invoke(app, ["--config", str(config), "repo", "add", "nginx", "--label", "web"])
     assert added.exit_code == EXIT_SUCCESS
     assert "library/nginx" in added.stdout
     blocked = runner.invoke(app, ["--config", str(config), "tui"])
     assert blocked.exit_code == EXIT_CONFIG
     assert "terminal" in blocked.stderr
-    listed = runner.invoke(
-        app,
-        ["--config", str(config), "repo", "list", "--format", "json"],
-    )
+    listed = runner.invoke(app, ["--config", str(config), "repo", "list", "--format", "json"])
     assert listed.exit_code == EXIT_SUCCESS
     payload = json.loads(listed.stdout)
     assert payload[0]["repository"] == "library/nginx"
     assert payload[0]["stale"] == "Skipped"
-    shown = runner.invoke(
-        app, ["--config", str(config), "repo", "show", "nginx", "--format", "json"]
-    )
+    shown = runner.invoke(app, ["--config", str(config), "repo", "show", "nginx", "--format", "json"])
     assert shown.exit_code == EXIT_SUCCESS
     assert json.loads(shown.stdout)[0]["growth_24h"] == "N/A"
-    grouped = runner.invoke(
-        app,
-        ["--config", str(config), "repo", "set-group", "nginx", "web"],
-    )
+    grouped = runner.invoke(app, ["--config", str(config), "repo", "set-group", "nginx", "web"])
     assert grouped.exit_code == EXIT_SUCCESS
     disabled = runner.invoke(app, ["--config", str(config), "repo", "disable", "nginx"])
     assert disabled.exit_code == EXIT_SUCCESS
     enabled = runner.invoke(app, ["--config", str(config), "repo", "enable", "nginx"])
     assert enabled.exit_code == EXIT_SUCCESS
-    profiled = runner.invoke(
-        app,
-        ["--config", str(config), "repo", "set-profile", "nginx", "watchlist"],
-    )
+    profiled = runner.invoke(app, ["--config", str(config), "repo", "set-profile", "nginx", "watchlist"])
     assert profiled.exit_code == EXIT_SUCCESS
     removed = runner.invoke(app, ["--config", str(config), "repo", "remove", "nginx"])
     assert removed.exit_code == EXIT_SUCCESS
@@ -136,56 +113,37 @@ def test_repository_commands_round_trip(
     assert missing.exit_code == 5
 
 
-def test_offline_sync_does_not_call_docker_hub(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_offline_sync_does_not_call_docker_hub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     runner.invoke(app, ["--config", str(config), "repo", "add", "nginx"])
     with respx.mock(assert_all_called=False) as router:
-        route = router.get(url__regex=r"https://hub.docker.com/.*").mock(
-            return_value=httpx.Response(500)
-        )
+        route = router.get(url__regex=r"https://hub.docker.com/.*").mock(return_value=httpx.Response(500))
         result = runner.invoke(app, ["--config", str(config), "--offline", "sync"])
     assert result.exit_code == EXIT_CONFIG
     assert route.called is False
 
 
-def test_config_profile_cache_and_report_commands(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_config_profile_cache_and_report_commands(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     validated = runner.invoke(app, ["--config", str(config), "config", "validate"])
     assert validated.exit_code == EXIT_SUCCESS
-    shown = runner.invoke(
-        app, ["--config", str(config), "config", "show", "--format", "json"]
-    )
+    shown = runner.invoke(app, ["--config", str(config), "config", "show", "--format", "json"])
     assert "DOCKERHUB_TOKEN" in shown.stdout
     assert "secret" not in shown.stdout
-    profiles = runner.invoke(
-        app, ["--config", str(config), "profile", "show", "standard"]
-    )
+    profiles = runner.invoke(app, ["--config", str(config), "profile", "show", "standard"])
     assert profiles.exit_code == EXIT_SUCCESS
     assert "tags" in profiles.stdout
-    tree = runner.invoke(
-        app, ["--config", str(config), "profile", "tree", "--format", "csv"]
-    )
+    tree = runner.invoke(app, ["--config", str(config), "profile", "tree", "--format", "csv"])
     assert "standard" in tree.stdout
     checked = runner.invoke(app, ["--config", str(config), "profile", "validate"])
     assert checked.exit_code == EXIT_SUCCESS
-    info = runner.invoke(
-        app, ["--config", str(config), "cache", "info", "--format", "json"]
-    )
+    info = runner.invoke(app, ["--config", str(config), "cache", "info", "--format", "json"])
     assert json.loads(info.stdout)[0]["rows"] == 0
     cleared = runner.invoke(app, ["--config", str(config), "cache", "clear"])
     assert cleared.exit_code == EXIT_SUCCESS
     vacuumed = runner.invoke(app, ["--config", str(config), "cache", "vacuum"])
     assert vacuumed.exit_code == EXIT_SUCCESS
-    report = runner.invoke(
-        app,
-        ["--config", str(config), "report", "--format", "markdown"],
-    )
+    report = runner.invoke(app, ["--config", str(config), "report", "--format", "markdown"])
     assert report.stdout.startswith("# Repositories")
     doctor = runner.invoke(app, ["--config", str(config), "doctor"])
     assert doctor.exit_code == EXIT_SUCCESS
@@ -197,9 +155,7 @@ def test_config_profile_cache_and_report_commands(
     tags = runner.invoke(app, ["--config", str(config), "tags"])
     digests = runner.invoke(app, ["--config", str(config), "digests"])
     architectures = runner.invoke(app, ["--config", str(config), "architectures"])
-    assert (
-        tags.exit_code == digests.exit_code == architectures.exit_code == EXIT_SUCCESS
-    )
+    assert tags.exit_code == digests.exit_code == architectures.exit_code == EXIT_SUCCESS
     dashboard = runner.invoke(app, ["--config", str(config), "tui"])
     assert dashboard.exit_code == EXIT_SUCCESS
     assert "No repositories are configured." in dashboard.stdout
@@ -219,53 +175,32 @@ def test_editor_adds_and_removes_without_deleting_history(tmp_path: Path) -> Non
     assert loaded.repositories.repositories == []
 
 
-async def test_sync_records_pulls_tags_and_a_digest_change(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+async def test_sync_records_pulls_tags_and_a_digest_change(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     repositories = config.parent / "repositories.yml"
     repositories.write_text("repositories:\n  - library/nginx\n", encoding="utf-8")
     with respx.mock(assert_all_called=False) as router:
-        router.get("https://hub.docker.com/v2/repositories/library/nginx/").mock(
-            return_value=httpx.Response(200, json=_repository(20))
-        )
-        router.get(url__regex=r".*/library/nginx/tags.*").mock(
-            return_value=httpx.Response(200, json=_tags("sha256:one"))
-        )
+        router.get("https://hub.docker.com/v2/repositories/library/nginx/").mock(return_value=httpx.Response(200, json=_repository(20)))
+        router.get(url__regex=r".*/library/nginx/tags.*").mock(return_value=httpx.Response(200, json=_tags("sha256:one")))
         service = Service(config, offline=False, token=None)
         await service.open(create=False)
         report = await service.sync(service.repositories(), force=True, concurrency=2)
         await service.close()
     assert report.succeeded == 1
     with respx.mock(assert_all_called=False) as router:
-        router.get("https://hub.docker.com/v2/repositories/library/nginx/").mock(
-            return_value=httpx.Response(200, json=_repository(25))
-        )
-        router.get(url__regex=r".*/library/nginx/tags.*").mock(
-            return_value=httpx.Response(200, json=_tags("sha256:two"))
-        )
+        router.get("https://hub.docker.com/v2/repositories/library/nginx/").mock(return_value=httpx.Response(200, json=_repository(25)))
+        router.get(url__regex=r".*/library/nginx/tags.*").mock(return_value=httpx.Response(200, json=_tags("sha256:two")))
         service = Service(config, offline=False, token=None)
         await service.open(create=False)
-        await service.sync(
-            service.repositories(profile="standard"),
-            force=True,
-            concurrency=None,
-        )
-        changes = await service.change_rows(
-            service.repositories(), since=None, change="digest"
-        )
-        rows = await service.stats_rows(
-            service.repositories(), period=None, sort="growth", top=1
-        )
+        await service.sync(service.repositories(profile="standard"), force=True, concurrency=None)
+        changes = await service.change_rows(service.repositories(), since=None, change="digest")
+        rows = await service.stats_rows(service.repositories(), period=None, sort="growth", top=1)
         await service.close()
     assert changes[0]["new"] == "sha256:two"
     assert rows[0]["growth"] == "+5"
 
 
-async def test_dashboard_searches_and_opens_detail(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+async def test_dashboard_searches_and_opens_detail(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     add_repository(load_config(config), "nginx")
     dashboard = Dashboard(Service(config, offline=True, token=None))
@@ -305,9 +240,7 @@ async def test_dashboard_searches_and_opens_detail(
         assert "Offline mode does not synchronise." in summary
 
 
-async def test_dashboard_profiles_sync_and_cancel(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+async def test_dashboard_profiles_sync_and_cancel(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     add_repository(load_config(config), "nginx", group="web")
     service = Service(config, offline=False, token=None)
@@ -374,9 +307,7 @@ async def test_dashboard_reports_a_missing_configuration(tmp_path: Path) -> None
         assert "not found" in str(pilot.app.query_one("#summary", Static).content)
 
 
-async def test_dashboard_reports_a_missing_repository(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+async def test_dashboard_reports_a_missing_repository(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = _isolate(monkeypatch, tmp_path)
     add_repository(load_config(config), "nginx")
     service = Service(config, offline=True, token=None)
@@ -465,9 +396,7 @@ def test_dashboard_paints_status_and_detail_fields() -> None:
     assert "Error" not in fields
 
 
-def test_run_dashboard_starts_the_application(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_run_dashboard_starts_the_application(monkeypatch: pytest.MonkeyPatch) -> None:
     started: list[Service] = []
 
     def fake_run(self: Dashboard) -> None:
@@ -482,15 +411,7 @@ def test_run_dashboard_starts_the_application(
 def test_log_records_do_not_keep_the_token() -> None:
     auth.active_token = "super-secret"
     configure_logging("WARNING", verbose=True, debug=False)
-    record = logging.LogRecord(
-        "lupaxa.dockerhub_intel",
-        logging.INFO,
-        __file__,
-        1,
-        "token %s",
-        ("super-secret",),
-        None,
-    )
+    record = logging.LogRecord("lupaxa.dockerhub_intel", logging.INFO, __file__, 1, "token %s", ("super-secret",), None)
     logging.getLogger().filter(record)
     rendered = record.getMessage()
     assert "super-secret" not in rendered
@@ -500,10 +421,7 @@ def test_log_records_do_not_keep_the_token() -> None:
     assert logging.getLogger("httpcore").level == logging.WARNING
 
 
-async def test_offline_service_refuses_synchronisation(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+async def test_offline_service_refuses_synchronisation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("DOCKERHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
     write_default_files(tmp_path)
     service = Service(tmp_path / "config.yml", offline=True, token=None)

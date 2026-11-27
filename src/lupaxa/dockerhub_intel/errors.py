@@ -2,14 +2,7 @@
 
 from __future__ import annotations
 
-from lupaxa.dockerhub_intel.constants import (
-    EXIT_AUTH,
-    EXIT_CHECKS,
-    EXIT_CONFIG,
-    EXIT_ERROR,
-    EXIT_NOT_FOUND,
-    EXIT_SYNC,
-)
+from lupaxa.dockerhub_intel.constants import EXIT_AUTH, EXIT_CHECKS, EXIT_CONFIG, EXIT_ERROR, EXIT_NOT_FOUND, EXIT_SYNC
 
 __all__ = [
     "AuthError",

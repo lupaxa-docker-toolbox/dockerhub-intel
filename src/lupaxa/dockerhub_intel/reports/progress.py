@@ -8,14 +8,7 @@ import sys
 from typing import IO
 
 from rich.console import Console
-from rich.progress import (
-    BarColumn,
-    MofNCompleteColumn,
-    Progress,
-    SpinnerColumn,
-    TextColumn,
-    TimeElapsedColumn,
-)
+from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 
 from lupaxa.dockerhub_intel.sync.engine import SyncReport
 
@@ -41,35 +34,20 @@ def syncing() -> Iterator[Callable[[SyncReport], None]]:
         yield emit
         return
 
-    progress = Progress(
-        SpinnerColumn(),
-        TextColumn("[progress.description]{task.description}"),
-        BarColumn(),
-        MofNCompleteColumn(),
-        TimeElapsedColumn(),
-        console=console,
-        transient=True,
-    )
+    progress = Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn(), console=console, transient=True)
     with progress:
         task = progress.add_task("Synchronising", total=None)
 
         def update(report: SyncReport) -> None:
             done = report.succeeded + report.failed
-            progress.update(
-                task,
-                completed=done,
-                total=report.repositories or None,
-                description=status_line(report),
-            )
+            progress.update(task, completed=done, total=report.repositories or None, description=status_line(report))
 
         yield update
 
 
 def print_sync(report: SyncReport, stream: IO[str] | None = None) -> None:
     """Print the completed run in the same shape as GitHub Intel."""
-    title = (
-        "Synchronisation cancelled" if report.cancelled else "Synchronisation completed"
-    )
+    title = "Synchronisation cancelled" if report.cancelled else "Synchronisation completed"
     lines = [
         title,
         "",
@@ -96,17 +74,9 @@ def status_line(report: SyncReport) -> str:
     """One line of repository, request, and rate-limit progress."""
     done = report.succeeded + report.failed
     name = report.latest or "Synchronising"
-    line = (
-        f"{name}  {done}/{report.repositories}"
-        f"  requests {report.requests}"
-        f"  cache {report.cache_hits}"
-        f"  failed {report.failed}"
-    )
+    line = f"{name}  {done}/{report.repositories}  requests {report.requests}  cache {report.cache_hits}  failed {report.failed}"
     if report.rate_wait > 0:
-        return (
-            f"{line}  waiting for Docker Hub rate limit, "
-            f"requests resume in {_wait_label(report.rate_wait)}"
-        )
+        return f"{line}  waiting for Docker Hub rate limit, requests resume in {_wait_label(report.rate_wait)}"
     if report.rate_pauses:
         return f"{line}  rate limit pauses {report.rate_pauses}"
     return line

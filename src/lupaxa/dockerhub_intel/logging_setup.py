@@ -13,12 +13,7 @@ __all__ = ["configure_logging"]
 def configure_logging(level: str, *, verbose: bool, debug: bool) -> None:
     """Send diagnostics to stderr. Debug and verbose raise the level."""
     chosen = "DEBUG" if debug else "INFO" if verbose else level
-    logging.basicConfig(
-        level=chosen,
-        format="%(levelname)s %(message)s",
-        stream=sys.stderr,
-        force=True,
-    )
+    logging.basicConfig(level=chosen, format="%(levelname)s %(message)s", stream=sys.stderr, force=True)
     root = logging.getLogger()
     root.filters.clear()
     root.addFilter(_Redact())

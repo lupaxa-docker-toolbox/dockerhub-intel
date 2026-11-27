@@ -8,21 +8,10 @@ from pathlib import Path
 
 from lupaxa.dockerhub_intel.checks.stale import stale_state
 from lupaxa.dockerhub_intel.config.defaults import write_default_files
-from lupaxa.dockerhub_intel.config.editor import (
-    add_repository,
-    disable_repository,
-    enable_repository,
-    remove_repository,
-    set_group,
-    set_profile,
-)
+from lupaxa.dockerhub_intel.config.editor import add_repository, disable_repository, enable_repository, remove_repository, set_group, set_profile
 from lupaxa.dockerhub_intel.config.loader import LoadedConfig, load_config
 from lupaxa.dockerhub_intel.config.models import RepositorySpec
-from lupaxa.dockerhub_intel.config.paths import (
-    config_directory,
-    data_directory,
-    default_config_file,
-)
+from lupaxa.dockerhub_intel.config.paths import config_directory, data_directory, default_config_file
 from lupaxa.dockerhub_intel.config.profiles import resolve_profile
 from lupaxa.dockerhub_intel.dates import format_date
 from lupaxa.dockerhub_intel.dockerhub.client import HubClient
@@ -38,13 +27,7 @@ __all__ = ["Service"]
 class Service:
     """Load configuration, read the cache, and synchronise repositories."""
 
-    def __init__(
-        self,
-        config_path: Path | None,
-        *,
-        offline: bool,
-        token: str | None,
-    ) -> None:
+    def __init__(self, config_path: Path | None, *, offline: bool, token: str | None) -> None:
         """Remember process options. Files are opened in ``open``."""
         self.config_path = config_path
         self.offline = offline
@@ -79,41 +62,14 @@ class Service:
             raise ConfigError("Database is not open.")
         return self.database
 
-    def repositories(
-        self,
-        *,
-        repo: str | None = None,
-        group: str | None = None,
-        profile: str | None = None,
-        label: str | None = None,
-        enabled_only: bool = False,
-    ) -> list[RepositorySpec]:
+    def repositories(self, *, repo: str | None = None, group: str | None = None, profile: str | None = None, label: str | None = None, enabled_only: bool = False) -> list[RepositorySpec]:
         """Return configured repositories after optional filters."""
         canonical = canonical_repository(repo) if repo else None
-        return self._config().select(
-            repo=canonical,
-            group=group,
-            profile=profile,
-            label=label,
-            enabled_only=enabled_only,
-        )
+        return self._config().select(repo=canonical, group=group, profile=profile, label=label, enabled_only=enabled_only)
 
-    def add(
-        self,
-        repo: str,
-        *,
-        group: str | None,
-        profile: str | None,
-        labels: list[str],
-    ) -> str:
+    def add(self, repo: str, *, group: str | None, profile: str | None, labels: list[str]) -> str:
         """Add a repository to the local list."""
-        return add_repository(
-            self._config(),
-            repo,
-            group=group,
-            profile=profile,
-            labels=labels,
-        )
+        return add_repository(self._config(), repo, group=group, profile=profile, labels=labels)
 
     def remove(self, repo: str) -> str:
         """Remove a repository from the local list."""
@@ -135,26 +91,11 @@ class Service:
         """Change a repository profile."""
         return set_profile(self._config(), repo, profile)
 
-    async def sync(
-        self,
-        repos: list[RepositorySpec],
-        *,
-        force: bool,
-        concurrency: int | None,
-        on_progress: Callable[[SyncReport], None] | None = None,
-    ) -> SyncReport:
+    async def sync(self, repos: list[RepositorySpec], *, force: bool, concurrency: int | None, on_progress: Callable[[SyncReport], None] | None = None) -> SyncReport:
         """Synchronise repositories. Offline mode refuses."""
         if self.offline:
             raise ConfigError("Offline mode does not synchronise.")
-        return await synchronise(
-            self._config(),
-            self._db(),
-            repos,
-            token=self.token,
-            force=force,
-            concurrency=concurrency,
-            on_progress=on_progress,
-        )
+        return await synchronise(self._config(), self._db(), repos, token=self.token, force=force, concurrency=concurrency, on_progress=on_progress)
 
     async def repo_rows(self, specs: list[RepositorySpec]) -> list[dict[str, object]]:
         """Return repository rows from configuration and the cache."""
@@ -189,10 +130,7 @@ class Service:
         spec = matches[0]
         cached = await self._db().repository_row(name)
         snapshots = await self._db().snapshots(name)
-        observations = [
-            Observation(item.observed_at, item.pull_count, item.anomaly)
-            for item in snapshots
-        ]
+        observations = [Observation(item.observed_at, item.pull_count, item.anomaly) for item in snapshots]
         growth = {
             "previous": growth_for(observations, label="previous").text,
             "24h": growth_for(observations, days=1, label="24h").text,
@@ -222,28 +160,14 @@ class Service:
             "error": None if cached is None else cached.get("metadata_error"),
         }
 
-    async def stats_rows(
-        self,
-        specs: list[RepositorySpec],
-        *,
-        period: str | None,
-        sort: str,
-        top: int | None,
-    ) -> list[dict[str, object]]:
+    async def stats_rows(self, specs: list[RepositorySpec], *, period: str | None, sort: str, top: int | None) -> list[dict[str, object]]:
         """Return pull statistics and observed growth."""
         days = _period_days(period)
         rows: list[dict[str, object]] = []
         for spec in specs:
             snapshots = await self._db().snapshots(spec.repo)
-            observations = [
-                Observation(item.observed_at, item.pull_count, item.anomaly)
-                for item in snapshots
-            ]
-            growth = growth_for(
-                observations,
-                days=days,
-                label=period or "previous",
-            )
+            observations = [Observation(item.observed_at, item.pull_count, item.anomaly) for item in snapshots]
+            growth = growth_for(observations, days=days, label=period or "previous")
             latest = snapshots[-1] if snapshots else None
             cached = await self._db().repository_row(spec.repo)
             pulls = None if latest is None else latest.pull_count
@@ -256,12 +180,8 @@ class Service:
                     "repository": spec.repo,
                     "pulls": pulls,
                     "growth": growth.text,
-                    "baseline": None
-                    if growth.baseline_at is None
-                    else growth.baseline_at.isoformat(),
-                    "current": None
-                    if growth.current_at is None
-                    else growth.current_at.isoformat(),
+                    "baseline": None if growth.baseline_at is None else growth.baseline_at.isoformat(),
+                    "current": None if growth.current_at is None else growth.current_at.isoformat(),
                     "percent": percent,
                     "anomaly": bool(latest and latest.anomaly),
                     "updated": None if cached is None else cached.get("updated_at"),
@@ -293,13 +213,7 @@ class Service:
                 )
         return rows
 
-    async def change_rows(
-        self,
-        specs: list[RepositorySpec],
-        *,
-        since: str | None,
-        change: str | None,
-    ) -> list[dict[str, object]]:
+    async def change_rows(self, specs: list[RepositorySpec], *, since: str | None, change: str | None) -> list[dict[str, object]]:
         """Return stored tag and digest changes."""
         allowed = {item.repo for item in specs}
         moment = None
@@ -328,18 +242,11 @@ class Service:
     def _stale(self, spec: RepositorySpec, updated: object) -> str:
         settings = self._config().app.checks.stale
         enabled = self._config().resolved(spec).enabled["stale"] and settings.enabled
-        return stale_state(
-            _time(updated),
-            enabled=enabled,
-            threshold_days=settings.repository_days,
-        )
+        return stale_state(_time(updated), enabled=enabled, threshold_days=settings.repository_days)
 
     def profile_rows(self) -> list[dict[str, object]]:
         """Return profile names and parents."""
-        return [
-            {"profile": name, "extends": spec.extends or ""}
-            for name, spec in sorted(self._config().profiles.profiles.items())
-        ]
+        return [{"profile": name, "extends": spec.extends or ""} for name, spec in sorted(self._config().profiles.profiles.items())]
 
     def profile_tree(self, name: str) -> list[dict[str, object]]:
         """Return the resolved checks for one profile."""
@@ -368,14 +275,7 @@ class Service:
         if online:
             if self.offline:
                 raise ConfigError("Offline mode does not contact Docker Hub.")
-            client = HubClient(
-                api_url=loaded.app.dockerhub.api_url,
-                registry_url=loaded.app.dockerhub.registry_url,
-                token=self.token,
-                timeout=loaded.app.sync.timeout,
-                retries=0,
-                page_size=1,
-            )
+            client = HubClient(api_url=loaded.app.dockerhub.api_url, registry_url=loaded.app.dockerhub.registry_url, token=self.token, timeout=loaded.app.sync.timeout, retries=0, page_size=1)
             try:
                 info = await client.repository("library/nginx")
                 rows.append(
@@ -457,6 +357,4 @@ def _change_name(value: str) -> str:
     try:
         return names[value]
     except KeyError as exc:
-        raise ConfigError(
-            "type must be digest, tag-added, tag-removed, or tag-updated."
-        ) from exc
+        raise ConfigError("type must be digest, tag-added, tag-removed, or tag-updated.") from exc

@@ -47,12 +47,7 @@ def parse_period(value: str) -> int:
     return days
 
 
-def growth_for(
-    observations: list[Observation],
-    *,
-    days: int | None = None,
-    label: str = "previous",
-) -> Growth:
+def growth_for(observations: list[Observation], *, days: int | None = None, label: str = "previous") -> Growth:
     """
     Compare the latest observation with a stored baseline.
 
@@ -68,29 +63,11 @@ def growth_for(
     current = usable[-1]
     baseline = _baseline(usable, current, days)
     if baseline is None or baseline.pull_count is None or current.pull_count is None:
-        return Growth(
-            label,
-            None,
-            None if baseline is None else baseline.observed_at,
-            current.observed_at,
-            None if baseline is None else baseline.pull_count,
-            current.pull_count,
-        )
-    return Growth(
-        label,
-        current.pull_count - baseline.pull_count,
-        baseline.observed_at,
-        current.observed_at,
-        baseline.pull_count,
-        current.pull_count,
-    )
+        return Growth(label, None, None if baseline is None else baseline.observed_at, current.observed_at, None if baseline is None else baseline.pull_count, current.pull_count)
+    return Growth(label, current.pull_count - baseline.pull_count, baseline.observed_at, current.observed_at, baseline.pull_count, current.pull_count)
 
 
-def _baseline(
-    usable: list[Observation],
-    current: Observation,
-    days: int | None,
-) -> Observation | None:
+def _baseline(usable: list[Observation], current: Observation, days: int | None) -> Observation | None:
     earlier = [item for item in usable if item.observed_at < current.observed_at]
     if not earlier:
         return None

@@ -55,16 +55,7 @@ class HubClient:
     """HTTP client that never calls a write operation."""
 
     def __init__(
-        self,
-        *,
-        api_url: str,
-        registry_url: str,
-        token: str | None,
-        timeout: float,
-        retries: int,
-        page_size: int,
-        limiter: RateLimit | None = None,
-        client: httpx.AsyncClient | None = None,
+        self, *, api_url: str, registry_url: str, token: str | None, timeout: float, retries: int, page_size: int, limiter: RateLimit | None = None, client: httpx.AsyncClient | None = None
     ) -> None:
         """Store endpoint settings. A token is sent only when one was supplied."""
         self.api_url = api_url.rstrip("/")
@@ -89,21 +80,14 @@ class HubClient:
     async def repository(self, repo: str) -> RepoInfo | None:
         """Return repository metadata, or None when Docker Hub returns 404."""
         namespace, name = split_repository(repo)
-        status, payload, error = await self._json(
-            "GET",
-            f"{self.api_url}/repositories/{namespace}/{name}/",
-        )
+        status, payload, error = await self._json("GET", f"{self.api_url}/repositories/{namespace}/{name}/")
         if status == 404:
             return None
         if error is not None or not isinstance(payload, dict):
-            raise HubError(
-                error or "Docker Hub returned an unexpected repository response."
-            )
+            raise HubError(error or "Docker Hub returned an unexpected repository response.")
         return RepoInfo(
             description=_text(payload.get("description")),
-            private=payload.get("is_private")
-            if isinstance(payload.get("is_private"), bool)
-            else None,
+            private=payload.get("is_private") if isinstance(payload.get("is_private"), bool) else None,
             status=_text(payload.get("status_description")),
             created_at=_text(payload.get("date_registered")),
             updated_at=_text(payload.get("last_updated")),
@@ -114,27 +98,18 @@ class HubClient:
     async def tags(self, repo: str) -> TagPage:
         """Follow tag pages. A failed page leaves the listing incomplete."""
         namespace, name = split_repository(repo)
-        url: str | None = (
-            f"{self.api_url}/repositories/{namespace}/{name}/tags"
-            f"?page_size={self.page_size}&page=1"
-        )
+        url: str | None = f"{self.api_url}/repositories/{namespace}/{name}/tags?page_size={self.page_size}&page=1"
         found: list[TagInfo] = []
         seen: set[str] = set()
         while url is not None:
             status, payload, error = await self._json("GET", url)
             if status == 404:
-                return TagPage(
-                    tuple(found), complete=False, error="Repository not found."
-                )
+                return TagPage(tuple(found), complete=False, error="Repository not found.")
             if error is not None or not isinstance(payload, dict):
-                return TagPage(
-                    tuple(found), complete=False, error=error or "Tag page failed."
-                )
+                return TagPage(tuple(found), complete=False, error=error or "Tag page failed.")
             results = payload.get("results")
             if not isinstance(results, list):
-                return TagPage(
-                    tuple(found), complete=False, error="Tag page has no results."
-                )
+                return TagPage(tuple(found), complete=False, error="Tag page has no results.")
             for item in results:
                 if not isinstance(item, dict):
                     continue
@@ -147,11 +122,7 @@ class HubClient:
             url = nxt if isinstance(nxt, str) and nxt else None
         return TagPage(tuple(found), complete=True)
 
-    async def _json(
-        self,
-        method: str,
-        url: str,
-    ) -> tuple[int, object | None, str | None]:
+    async def _json(self, method: str, url: str) -> tuple[int, object | None, str | None]:
         if method != "GET":
             message = "Only read requests are allowed."
             raise RuntimeError(message)

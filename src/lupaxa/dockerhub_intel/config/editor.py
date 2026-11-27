@@ -24,14 +24,7 @@ __all__ = [
 ]
 
 
-def add_repository(
-    loaded: LoadedConfig,
-    repo: str,
-    *,
-    group: str | None = None,
-    profile: str | None = None,
-    labels: list[str] | None = None,
-) -> str:
+def add_repository(loaded: LoadedConfig, repo: str, *, group: str | None = None, profile: str | None = None, labels: list[str] | None = None) -> str:
     """Append a repository. The canonical name is returned."""
     name = _canonical(repo)
     if any(item.repo == name for item in loaded.repositories.repositories):

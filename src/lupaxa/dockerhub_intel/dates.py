@@ -14,11 +14,7 @@ __all__ = [
 ]
 
 DEFAULT_DATE_FORMAT = "DD/MM/YYYY HH:mm UTC"
-_MESSAGE = (
-    "display.date_format must contain YYYY, MM, and DD once each. "
-    "HH and mm are optional and must appear together. "
-    "ss and UTC are optional with the time."
-)
+_MESSAGE = "display.date_format must contain YYYY, MM, and DD once each. HH and mm are optional and must appear together. ss and UTC are optional with the time."
 _TOKEN = re.compile(r"YYYY|MM|DD|HH|SS|UTC", re.IGNORECASE)
 
 
@@ -160,12 +156,7 @@ def _parse_instant(value: str) -> tuple[datetime, bool] | None:
         return None
     if len(value) == 10:
         try:
-            moment = datetime(
-                int(value[0:4]),
-                int(value[5:7]),
-                int(value[8:10]),
-                tzinfo=UTC,
-            )
+            moment = datetime(int(value[0:4]), int(value[5:7]), int(value[8:10]), tzinfo=UTC)
         except ValueError:
             return None
         return moment, False

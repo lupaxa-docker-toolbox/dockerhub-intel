@@ -12,35 +12,14 @@ import aiosqlite
 __all__ = ["Database", "Snapshot", "StoredTag"]
 
 _EVENT_QUERIES = {
-    (False, False, False): (
-        "SELECT * FROM tag_events ORDER BY observed_at DESC, id DESC"
-    ),
-    (True, False, False): (
-        "SELECT * FROM tag_events WHERE repo = ? ORDER BY observed_at DESC, id DESC"
-    ),
-    (False, True, False): (
-        "SELECT * FROM tag_events WHERE change = ? ORDER BY observed_at DESC, id DESC"
-    ),
-    (False, False, True): (
-        "SELECT * FROM tag_events WHERE observed_at >= ? "
-        "ORDER BY observed_at DESC, id DESC"
-    ),
-    (True, True, False): (
-        "SELECT * FROM tag_events WHERE repo = ? AND change = ? "
-        "ORDER BY observed_at DESC, id DESC"
-    ),
-    (True, False, True): (
-        "SELECT * FROM tag_events WHERE repo = ? AND observed_at >= ? "
-        "ORDER BY observed_at DESC, id DESC"
-    ),
-    (False, True, True): (
-        "SELECT * FROM tag_events WHERE change = ? AND observed_at >= ? "
-        "ORDER BY observed_at DESC, id DESC"
-    ),
-    (True, True, True): (
-        "SELECT * FROM tag_events WHERE repo = ? AND change = ? AND observed_at >= ? "
-        "ORDER BY observed_at DESC, id DESC"
-    ),
+    (False, False, False): ("SELECT * FROM tag_events ORDER BY observed_at DESC, id DESC"),
+    (True, False, False): ("SELECT * FROM tag_events WHERE repo = ? ORDER BY observed_at DESC, id DESC"),
+    (False, True, False): ("SELECT * FROM tag_events WHERE change = ? ORDER BY observed_at DESC, id DESC"),
+    (False, False, True): ("SELECT * FROM tag_events WHERE observed_at >= ? ORDER BY observed_at DESC, id DESC"),
+    (True, True, False): ("SELECT * FROM tag_events WHERE repo = ? AND change = ? ORDER BY observed_at DESC, id DESC"),
+    (True, False, True): ("SELECT * FROM tag_events WHERE repo = ? AND observed_at >= ? ORDER BY observed_at DESC, id DESC"),
+    (False, True, True): ("SELECT * FROM tag_events WHERE change = ? AND observed_at >= ? ORDER BY observed_at DESC, id DESC"),
+    (True, True, True): ("SELECT * FROM tag_events WHERE repo = ? AND change = ? AND observed_at >= ? ORDER BY observed_at DESC, id DESC"),
 }
 
 _SCHEMA = """
@@ -261,28 +240,11 @@ class Database:
                 metadata_at = excluded.metadata_at,
                 metadata_error = excluded.metadata_error
             """,
-            (
-                repo,
-                description,
-                visibility,
-                status,
-                created_at,
-                updated_at,
-                pull_count,
-                star_count,
-                web_url,
-                _iso(utc_now()),
-                error,
-            ),
+            (repo, description, visibility, status, created_at, updated_at, pull_count, star_count, web_url, _iso(utc_now()), error),
         )
         await self._db().commit()
 
-    async def add_snapshot(
-        self,
-        repo: str,
-        pull_count: int | None,
-        star_count: int | None,
-    ) -> bool:
+    async def add_snapshot(self, repo: str, pull_count: int | None, star_count: int | None) -> bool:
         """
         Record a statistics observation.
 
@@ -292,12 +254,7 @@ class Database:
         """
         previous = await self.latest_snapshot(repo)
         anomaly = False
-        if (
-            previous is not None
-            and previous.pull_count is not None
-            and pull_count is not None
-            and pull_count < previous.pull_count
-        ):
+        if previous is not None and previous.pull_count is not None and pull_count is not None and pull_count < previous.pull_count:
             anomaly = True
         await self._db().execute(
             """
@@ -327,21 +284,11 @@ class Database:
             (repo,),
         )
         rows = await cursor.fetchall()
-        return [
-            Snapshot(
-                observed_at=_parse(str(row["observed_at"])) or utc_now(),
-                pull_count=row["pull_count"],
-                star_count=row["star_count"],
-                anomaly=bool(row["anomaly"]),
-            )
-            for row in rows
-        ]
+        return [Snapshot(observed_at=_parse(str(row["observed_at"])) or utc_now(), pull_count=row["pull_count"], star_count=row["star_count"], anomaly=bool(row["anomaly"])) for row in rows]
 
     async def repository_row(self, repo: str) -> dict[str, object] | None:
         """Return the cached metadata row."""
-        cursor = await self._db().execute(
-            "SELECT * FROM repositories WHERE repo = ?", (repo,)
-        )
+        cursor = await self._db().execute("SELECT * FROM repositories WHERE repo = ?", (repo,))
         row = await cursor.fetchone()
         if row is None:
             return None
@@ -349,42 +296,21 @@ class Database:
 
     async def tag_map(self, repo: str) -> dict[str, str | None]:
         """Return the latest digest for each known tag."""
-        cursor = await self._db().execute(
-            "SELECT name, digest FROM tags WHERE repo = ?",
-            (repo,),
-        )
+        cursor = await self._db().execute("SELECT name, digest FROM tags WHERE repo = ?", (repo,))
         rows = await cursor.fetchall()
         return {str(row["name"]): row["digest"] for row in rows}
 
     async def tags_for(self, repo: str) -> list[StoredTag]:
         """Return the latest tag rows."""
-        cursor = await self._db().execute(
-            "SELECT * FROM tags WHERE repo = ? ORDER BY name",
-            (repo,),
-        )
+        cursor = await self._db().execute("SELECT * FROM tags WHERE repo = ? ORDER BY name", (repo,))
         rows = await cursor.fetchall()
         result: list[StoredTag] = []
         for row in rows:
             platforms = json.loads(row["platforms"] or "[]")
-            result.append(
-                StoredTag(
-                    name=str(row["name"]),
-                    updated_at=row["updated_at"],
-                    full_size=row["full_size"],
-                    digest=row["digest"],
-                    media_type=row["media_type"],
-                    platforms=tuple(platforms),
-                )
-            )
+            result.append(StoredTag(name=str(row["name"]), updated_at=row["updated_at"], full_size=row["full_size"], digest=row["digest"], media_type=row["media_type"], platforms=tuple(platforms)))
         return result
 
-    async def replace_tags(
-        self,
-        repo: str,
-        tags: list[StoredTag],
-        *,
-        complete: bool,
-    ) -> None:
+    async def replace_tags(self, repo: str, tags: list[StoredTag], *, complete: bool) -> None:
         """Upsert tags. Delete missing tags only after a complete listing."""
         for tag in tags:
             await self._db().execute(
@@ -399,34 +325,18 @@ class Database:
                     media_type = excluded.media_type,
                     platforms = excluded.platforms
                 """,
-                (
-                    repo,
-                    tag.name,
-                    tag.updated_at,
-                    tag.full_size,
-                    tag.digest,
-                    tag.media_type,
-                    json.dumps(list(tag.platforms)),
-                ),
+                (repo, tag.name, tag.updated_at, tag.full_size, tag.digest, tag.media_type, json.dumps(list(tag.platforms))),
             )
         if complete:
             names = {tag.name for tag in tags}
-            cursor = await self._db().execute(
-                "SELECT name FROM tags WHERE repo = ?",
-                (repo,),
-            )
+            cursor = await self._db().execute("SELECT name FROM tags WHERE repo = ?", (repo,))
             stored = [str(row["name"]) for row in await cursor.fetchall()]
             for name in stored:
                 if name not in names:
-                    await self._db().execute(
-                        "DELETE FROM tags WHERE repo = ? AND name = ?",
-                        (repo, name),
-                    )
+                    await self._db().execute("DELETE FROM tags WHERE repo = ? AND name = ?", (repo, name))
         await self._db().commit()
 
-    async def add_events(
-        self, repo: str, events: list[tuple[str, str, str | None, str | None]]
-    ) -> None:
+    async def add_events(self, repo: str, events: list[tuple[str, str, str | None, str | None]]) -> None:
         """Store tag change events."""
         moment = _iso(utc_now())
         await self._db().executemany(
@@ -435,20 +345,11 @@ class Database:
                 (repo, name, observed_at, change, old_digest, new_digest)
             VALUES (?, ?, ?, ?, ?, ?)
             """,
-            [
-                (repo, name, moment, change, old, new)
-                for name, change, old, new in events
-            ],
+            [(repo, name, moment, change, old, new) for name, change, old, new in events],
         )
         await self._db().commit()
 
-    async def events(
-        self,
-        *,
-        repo: str | None = None,
-        change: str | None = None,
-        since: datetime | None = None,
-    ) -> list[dict[str, object]]:
+    async def events(self, *, repo: str | None = None, change: str | None = None, since: datetime | None = None) -> list[dict[str, object]]:
         """Return change events, newest first."""
         values: list[object] = []
         if repo is not None:
@@ -476,29 +377,16 @@ class Database:
 
     async def start_run(self) -> int:
         """Open a synchronisation session."""
-        cursor = await self._db().execute(
-            "INSERT INTO sync_runs (started_at, status) VALUES (?, 'running')",
-            (_iso(utc_now()),),
-        )
+        cursor = await self._db().execute("INSERT INTO sync_runs (started_at, status) VALUES (?, 'running')", (_iso(utc_now()),))
         await self._db().commit()
         return int(cursor.lastrowid or 0)
 
     async def finish_run(self, run_id: int, status: str) -> None:
         """Close a synchronisation session."""
-        await self._db().execute(
-            "UPDATE sync_runs SET finished_at = ?, status = ? WHERE id = ?",
-            (_iso(utc_now()), status, run_id),
-        )
+        await self._db().execute("UPDATE sync_runs SET finished_at = ?, status = ? WHERE id = ?", (_iso(utc_now()), status, run_id))
         await self._db().commit()
 
-    async def add_result(
-        self,
-        run_id: int,
-        repo: str,
-        check_name: str,
-        status: str,
-        error: str | None,
-    ) -> None:
+    async def add_result(self, run_id: int, repo: str, check_name: str, status: str, error: str | None) -> None:
         """Record one check outcome."""
         await self._db().execute(
             """
@@ -541,27 +429,14 @@ class Database:
     async def replace_manifests(self, repo: str, tags: list[StoredTag]) -> None:
         """Replace stored manifest rows for one repository."""
         moment = _iso(utc_now())
-        await self._db().execute(
-            "DELETE FROM manifest_snapshots WHERE repo = ?", (repo,)
-        )
+        await self._db().execute("DELETE FROM manifest_snapshots WHERE repo = ?", (repo,))
         await self._db().executemany(
             """
             INSERT INTO manifest_snapshots (
                 repo, tag, observed_at, digest, platforms, media_type, full_size
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            [
-                (
-                    repo,
-                    tag.name,
-                    moment,
-                    tag.digest,
-                    json.dumps(list(tag.platforms)),
-                    tag.media_type,
-                    tag.full_size,
-                )
-                for tag in tags
-            ],
+            [(repo, tag.name, moment, tag.digest, json.dumps(list(tag.platforms)), tag.media_type, tag.full_size) for tag in tags],
         )
         await self._db().commit()
 

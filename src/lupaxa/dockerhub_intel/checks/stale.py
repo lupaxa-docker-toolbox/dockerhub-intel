@@ -7,13 +7,7 @@ from datetime import UTC, datetime, timedelta
 __all__ = ["stale_state"]
 
 
-def stale_state(
-    updated_at: datetime | None,
-    *,
-    enabled: bool,
-    threshold_days: int,
-    now: datetime | None = None,
-) -> str:
+def stale_state(updated_at: datetime | None, *, enabled: bool, threshold_days: int, now: datetime | None = None) -> str:
     """Return Current, Stale, Unknown, or Skipped."""
     if not enabled:
         return "Skipped"

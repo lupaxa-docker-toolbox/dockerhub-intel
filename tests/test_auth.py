@@ -43,19 +43,13 @@ def test_blank_values_are_anonymous() -> None:
     assert resolve_token("  ", environ={TOKEN_ENV: "  "}) is None
 
 
-def test_callback_keeps_the_token_without_printing_it(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_callback_keeps_the_token_without_printing_it(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = tmp_path / "config"
     monkeypatch.setenv("DOCKERHUB_INTEL_CONFIG_DIR", str(config))
     monkeypatch.setenv("DOCKERHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("DOCKERHUB_INTEL_CONFIG", raising=False)
     write_default_files(config)
-    result = runner.invoke(
-        app,
-        ["--token", "from-cli", "config", "validate"],
-    )
+    result = runner.invoke(app, ["--token", "from-cli", "config", "validate"])
     assert result.exit_code == EXIT_SUCCESS
     assert auth.active_token == "from-cli"
     assert "from-cli" not in _plain(result.stdout)

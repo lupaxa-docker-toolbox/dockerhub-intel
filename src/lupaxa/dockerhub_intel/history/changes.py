@@ -17,13 +17,7 @@ class TagChange:
     new_digest: str | None
 
 
-def compare_tags(
-    previous: dict[str, str | None] | None,
-    current: dict[str, str | None],
-    *,
-    complete: bool,
-    had_complete_baseline: bool,
-) -> list[TagChange]:
+def compare_tags(previous: dict[str, str | None] | None, current: dict[str, str | None], *, complete: bool, had_complete_baseline: bool) -> list[TagChange]:
     """
     Compare tag digests with the previous complete snapshot.
 
